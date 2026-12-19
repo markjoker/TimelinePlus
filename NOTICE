@@ -1,0 +1,31 @@
+Timeline Plus
+Copyright (c) 2026 markjoker. Licensed under the MIT License (see LICENSE).
+
+This project bundles third-party material under the following licenses.
+
+1. OpenStreetMap boundary data
+
+   xposed/src/main/resources/region_boundaries.txt contains the administrative
+   boundaries of Hong Kong (relation 20044132), Macao (relation 1867188) and
+   Taiwan (relation 449220), fetched from Nominatim by
+   scripts/fetch_region_boundaries.py and simplified to 0.00005 degrees. It is
+   only used to decide where the GCJ-02 map offset must not be applied.
+
+   Data (c) OpenStreetMap contributors, available under the Open Database
+   License (ODbL) 1.0: https://opendatacommons.org/licenses/odbl/1-0/
+   Attribution: https://www.openstreetmap.org/copyright
+
+2. Material Icons
+
+   The vector icons in xposed/src/main/res/drawable/ named ic_arrow_back,
+   ic_send, ic_open_in_new, ic_status_active (check_circle), ic_status_inactive
+   (error), ic_status_failed (cancel), ic_nav_home (home), ic_nav_overview
+   (gps_fixed), ic_nav_settings (tune), ic_nav_more (more_horiz) and
+   ic_chevron_right (chevron_right) are Material Icons by Google.
+
+   Source: https://github.com/google/material-design-icons
+   License: Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0
+
+   The launcher icon (ic_launcher_foreground, ic_launcher_monochrome) is
+   derived from the Material Symbols "timeline" icon, recolored with the Google
+   brand colors and repositioned for an adaptive icon; same source and license.

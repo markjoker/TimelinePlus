@@ -1,0 +1,13 @@
+# 构建产物和本机配置
+build/
+.gradle/
+local.properties
+*.iml
+.idea/
+.DS_Store
+
+# 发布签名的密钥库和密码，只放本机
+/release-signing/
+
+# 分析用的地图安装包
+/maps_apks/

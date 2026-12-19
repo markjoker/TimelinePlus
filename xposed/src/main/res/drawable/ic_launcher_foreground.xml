@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  图形取自 Material Symbols「timeline」（Google 地图菜单「您的时间轴」用的同一图标），
+  Apache License 2.0，见 NOTICE。按 Google 四色把折线分段上色。
+  几何：原图 960 网格的四个节点 (120,640)(400,360)(600,560)(840,320)，
+  缩放 0.0636 后居中到 108dp 画布，整体落在 66dp 安全区内。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 线段 -->
+    <path
+        android:pathData="M31.1,64.2L48.9,46.4"
+        android:strokeWidth="4.2"
+        android:strokeColor="#4285F4"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M48.9,46.4L61.6,59.1"
+        android:strokeWidth="4.2"
+        android:strokeColor="#EA4335"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M61.6,59.1L76.9,43.8"
+        android:strokeWidth="4.2"
+        android:strokeColor="#FBBC04"
+        android:strokeLineCap="round" />
+    <!-- 节点 -->
+    <path
+        android:fillColor="#4285F4"
+        android:pathData="M31.1,64.2m-5.4,0a5.4,5.4 0,1 1,10.8 0a5.4,5.4 0,1 1,-10.8 0" />
+    <path
+        android:fillColor="#EA4335"
+        android:pathData="M48.9,46.4m-5.4,0a5.4,5.4 0,1 1,10.8 0a5.4,5.4 0,1 1,-10.8 0" />
+    <path
+        android:fillColor="#FBBC04"
+        android:pathData="M61.6,59.1m-5.4,0a5.4,5.4 0,1 1,10.8 0a5.4,5.4 0,1 1,-10.8 0" />
+    <path
+        android:fillColor="#34A853"
+        android:pathData="M76.9,43.8m-5.4,0a5.4,5.4 0,1 1,10.8 0a5.4,5.4 0,1 1,-10.8 0" />
+</vector>

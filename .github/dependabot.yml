@@ -1,0 +1,12 @@
+# 每周检查依赖更新。Gradle 依赖受 gradle/verification-metadata.xml 和 xposed/gradle.lockfile 约束，
+# 合并前要在本地更新这两个文件（见 README「构建」一节）。
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

@@ -1,0 +1,213 @@
+# Timeline Plus
+
+**中文** | [English](README.en.md)
+
+一个 LSPosed / Vector 模块（libxposed API 101），让 Google 地图时间轴在受地区限制的环境里也能开启和正常记录：
+
+- **开启时间轴**：在 Google Play 服务、Google 服务框架和 Google 地图里把运营商报告为美国，GMS 才允许开启位置记录和时间轴。
+- **修正地图偏移**：在中国大陆把地图里的定位和时间轴地点转换成国内底图使用的 GCJ-02 坐标，港澳台不转换。
+- **显示时间轴入口**（可选）：服务器隐藏「您的时间轴」入口时，强制在地图头像菜单里显示。
+- **GPS 打点**（可选）：在 Google Play 服务里分轮请求 GPS，让时间轴拿到卫星定位，路线记录更完整，效果相当于后台常开 GPSLogger。
+
+## 免责声明
+
+伪装运营商信息很可能违反 Google 服务条款，账号可能因此有风险。本项目仅供个人学习使用，**不提供任何担保**，风险自负。
+
+## 安装
+
+1. 从 [Releases](../../releases) 下载 `TimelinePlus-<版本>-release.apk` 并安装。
+2. 在 LSPosed / Vector 里启用 **Timeline Plus**，作用域勾选：
+   - `com.google.android.gms`（Google Play 服务）
+   - `com.google.android.gsf`（Google 服务框架）
+   - `com.google.android.apps.maps`（Google 地图）
+3. 重启手机，或强行停止这三个应用。hook 在进程启动时安装。
+4. 打开地图 → 头像 → 「您的时间轴」。
+
+框架需要支持 libxposed API 101（例如 LSPosed 2.x、Vector 2.x）。
+
+## 设置页
+
+从 LSPosed / Vector 的「模块设置」进入，也可以点桌面图标。底部导航分四个 Tab：
+
+| Tab | 内容 |
+| :--- | :--- |
+| 首页 | 模块状态、强制显示时间轴入口、GPS 打点开关和一行实时状态 |
+| 概览 | GPS 打点的运行状态、最近一次定位、本次运行统计、运行环境 |
+| GPS 设置 | GPS 打点的各项参数（见下文） |
+| 更多 | 时间轴入口签名、显示桌面图标、关于 |
+
+桌面图标在第一次从 LSPosed 打开模块后出现，可以在「更多」里隐藏。图标在 manifest 里默认禁用、运行时再打开，这样隐藏时 Android 10+ 的启动器不会换成一个打开「应用信息」的替代图标。
+
+设置保存在框架的 Remote Preferences 里，设置页写入，hook 进程只读。地图相关的设置在地图启动时读取，改完要强行停止地图；GPS 打点的设置即时生效。
+
+## 运营商伪装
+
+在三个 Google 应用的所有进程里，以下读取返回伪装值，其他电话功能不受影响：
+
+| 接口 | 返回 |
+| :--- | :--- |
+| `TelephonyManager.getSimCountryIso` / `getNetworkCountryIso`（含 `ForPhone` 版本） | `us` |
+| `TelephonyManager.getSimOperator` / `getNetworkOperator`（含 `Numeric`、`ForPhone` 版本） | `310030` |
+| `SubscriptionInfo.getCountryIso` | `US`（这个接口约定返回大写） |
+| `SubscriptionInfo.getMcc` / `getMccString` | `310` |
+| `SubscriptionInfo.getMnc` / `getMncString` | `30` / `030` |
+| `SystemProperties.get` 读 `gsm.(sim.)operator.numeric`、`gsm.(sim.)operator.iso-country`（含双卡后缀） | `310030` / `us` |
+
+## 强制显示时间轴入口（可选，默认关闭）
+
+**问题**：在部分设备上（例如国行 ROM 的小米手机），Google Play 服务已经在本机记录时间轴，账号里时间轴也是「已开启」，但地图头像菜单里没有「您的时间轴」，在地图设置里点「时间轴」也会跳回首页。
+
+**原因**：入口是否显示由服务器下发的 `ClientParameters` 里的一个布尔开关决定，中国大陆定位环境下服务器可能不下发它。
+
+**做法**：打开「首页」的 **强制显示时间轴入口** 后，模块只在地图主进程里 hook 读取该配置对象的方法，返回时把开关设为 `true`。关闭时不安装任何 hook。它只改地图界面，不改定位和记录；本机时间轴本身是关闭的话，打开它也不会让 GMS 开始记录。改完需要强行停止地图再打开。
+
+**签名**：开关和相关方法在地图里都是混淆名，几乎每次地图更新都会变。模块按下面的顺序找签名，命中即用：
+
+1. 「更多」Tab 的「时间轴入口签名」框里填写的内容。
+2. 内置签名表 `xposed/src/main/resources/timeline_signatures.json`。
+3. 都不匹配时日志输出 `force timeline entry: no matching signature`，不做任何 hook。
+
+设置页会加载手机上已安装的地图，用和 hook 相同的逻辑检查签名：内置签名已匹配时显示「无需填写」并收起输入框；不匹配时提示提取新签名。
+
+**内置支持的 Google 地图版本**：
+
+<!-- signatures:start -->
+<!-- 由 scripts/signatures_doc.py 根据 timeline_signatures.json 生成，请勿手改 -->
+
+| Google 地图版本 | 签名（可直接粘贴到设置页） |
+| :--- | :--- |
+| 26.49.00.1032234246 | `cgfs\|J\|azbx.L,ncr.c` |
+| 26.48.00.1027729593 | `cgdd\|J\|ayzf.L,nci.c` |
+| 26.47.00.1022347503 | `cgcg\|J\|aywq.L,nbs.c` |
+| 26.44.06.1006895251 | `cfrl\|J\|aylq.L,ngl.b` |
+| 25.44.10.824313610 | `ccwd\|J\|axmz.getEnableFeatureParameters,mhm.b` |
+<!-- signatures:end -->
+
+匹配只看混淆名是否存在、类型是否对得上，不看版本号，所以不在表里的版本也可能可用。
+
+**提取新版本的签名**：`scripts/extract-signature.sh` 从地图安装包里自动算出签名，不需要联网，需要 Android SDK 的 `build-tools`（`dexdump`、`aapt2`）。它按不随混淆变化的 proto 字段号 136 定位配置类、布尔字段和 getter。
+
+```bash
+# base.apk 或 APKMirror 下载的 .apkm 都可以
+./scripts/extract-signature.sh ~/Downloads/com.google.android.apps.maps_xxx.apkm
+```
+
+输出两行，任意一行都能直接粘到设置页的签名框：
+
+```
+cgcg|J|aywq.L,nbs.c
+[{"maps":"26.47.00","config":"cgcg","field":"J","getters":["aywq.L","nbs.c"]}]
+```
+
+想把新版本加进内置表时加 `--write`，脚本会更新 `timeline_signatures.json` 和两份 README 的版本表。手动改了 JSON 后运行 `python3 scripts/signatures_doc.py sync` 刷新版本表，单元测试 `SignatureDocsTest` 会检查两者是否一致。地图安装包可以用 `adb shell pm path com.google.android.apps.maps` 查路径后 `adb pull`，也可以放在仓库的 `maps_apks/` 目录（已加入 `.gitignore`）。
+
+## GCJ-02 偏移修正
+
+运营商伪装成美国后，地图不再给国内的定位加偏，而国内底图用的是 GCJ-02 坐标，小蓝点和时间轴里的地点会偏离几百米。模块只在地图进程里修正：
+
+- `Location.getLatitude` / `getLongitude` 返回 GCJ-02 坐标。
+- 时间轴的停留点、路程起终点（`PlaceCandidate$Point`）在构造时转换。
+- GMS 和 GSF 不转换：它们上传和记录的必须是真实的 WGS-84 坐标。
+
+偏移只在中国大陆生效。香港、澳门、台湾的谷歌地图用 WGS-84 底图，按行政边界排除。边界数据来自 OpenStreetMap，存放在 `xposed/src/main/resources/region_boundaries.txt`，更新方法：
+
+```bash
+python3 scripts/fetch_region_boundaries.py   # 从 Nominatim 下载并写入资源文件
+git diff xposed/src/main/resources/region_boundaries.txt   # 提交前检查边界变动
+```
+
+几何简化到 0.00005 度（约 5 米）。数据许可见 `NOTICE`。
+
+## GPS 打点（可选，默认关闭）
+
+**问题**：时间轴在 Google Play 服务（GMS）里发的定位请求是低功耗的 `BALANCED`，GMS 不会为它打开 GPS；国内 Google 网络定位又不可用。所以不开地图导航时，时间轴很少拿到精确定位，通勤路线断断续续。
+
+**做法**：GMS 融合定位会被动接收系统里所有 GPS 定位，再交给时间轴的客户端 `current_semantic_location`。模块在 GMS 主进程里**分轮**请求 `GPS_PROVIDER`：开 GPS → 拿到精度达标的卫星定位、精度重试到期或单轮超时就关 GPS → 等一个间隔后开始下一轮，由 `AlarmManager` 唤醒。
+
+- **只用 GPS**，不用融合定位、Wi-Fi 和基站定位。
+- 请求以 GMS 的身份发出。GMS 有系统授予的精确和后台定位权限，在省电白名单里，也被系统服务绑定，进程优先级高于挂着前台服务的普通应用，所以不需要常驻通知保活，模块 app 也不需要任何权限。GMS 被杀后系统会马上拉起，模块随之继续打点。
+- 只在主用户的 `com.google.android.gms` 主进程里运行，小米双开空间的 GMS 不会再开一路。
+- 关闭时不请求定位。设置改动即时生效。第一次安装或升级模块后，需要重启手机或强行停止 Google Play 服务。
+
+**选项**（「GPS 设置」Tab）：
+
+| 选项 | 默认值 | 说明 |
+| :--- | :--- | :--- |
+| 定位间隔 | 30 秒 | 每轮结束后等多久开始下一轮，15–3600 秒 |
+| 保持 GPS 开启 | 关 | 两次定位之间不关 GPS，一直挂着请求；精度和超时不再使用 |
+| 精度要求 | 40 米 | 拿到不差于这个精度的卫星定位就结束本轮；0 表示第一个卫星定位就结束 |
+| 精度重试时间 | 15 秒 | 拿到第一个定位（含系统辅助位置）后，最多再等多久争取达标的卫星定位；0 表示辅助位置一到就结束 |
+| 单轮超时 | 60 秒 | 从开 GPS 算起超时就放弃本轮；0 表示不限 |
+| 只在移动时定位 | 开 | 两轮之间系统的显著移动传感器没触发就暂停 GPS，触发后立即恢复。静止时最省电；设备没有这个传感器时照常定位 |
+| 静止时心跳间隔 | 0（关） | 静止期间每隔这么久仍定位一次 |
+
+另有「系统定位设置」跳转和「恢复默认设置」。
+
+**系统辅助位置**：小米的定位层收到 GPS 请求后，会先把它的网络定位（国内 Wi-Fi 和基站数据）当作 gps 定位送出，精度约 ±30 米，这时卫星还没开始工作。GMS 照样会收到并交给时间轴，但不能据此结束本轮，否则卫星永远用不上。所以它只算「第一个定位」，之后最多再等「精度重试时间」争取卫星定位，等不到就以「系统辅助位置」结束本轮。实测户外首次卫星定位中位数 3 秒、90% 在 9 秒内；室内拿不到卫星时，每轮 GPS 约开 15 秒。
+
+**最小间隔为什么是 15 秒**：不是系统限制，系统允许每秒一次。时间轴在 GMS 里的客户端设置了 `minUpdateInterval=15s`，更密的定位它不会多收。
+
+**确认是否生效**：「概览」Tab 显示运行状态、最近一次定位、卫星数、各结果的轮数和 GPS 开启时长占比，数据来自 GMS 进程，只保存在内存里。模块日志每轮一行（不记录坐标）：
+
+```bash
+adb shell su -c 'grep -a "gps tracking" $(ls -t /data/adb/lspd/log/modules_*.log | head -1) | tail -20'
+```
+
+`adb shell dumpsys activity service com.google.android.gms/com.google.android.location.internal.GoogleLocationManagerService` 里，`current_semantic_location` 的 `deliveries` 计数应持续增加。
+
+## 构建
+
+需要 JDK 17 和 Android SDK。
+
+```bash
+export JAVA_HOME=$(/usr/libexec/java_home -v 17)   # macOS
+./gradlew :xposed:testDebugUnitTest :xposed:lintDebug :xposed:assembleDebug
+```
+
+**发布包签名**：第一次运行 `scripts/setup-release-signing.sh` 生成密钥和 `release-signing/release.env`（加 `--github 所有者/仓库` 会同时配置 GitHub Actions secrets）。之后：
+
+```bash
+source release-signing/release.env
+./gradlew :xposed:assembleRelease   # 产物：xposed/build/outputs/apk/release/TimelinePlus-v<版本>-release.apk
+```
+
+`release-signing/` 已加入 `.gitignore`，请自行备份：密钥丢失后无法再给已发布的版本出升级包。
+
+**版本号**：`versionName` 取 `gradle.properties` 里的 `timelineplus.version`，在 CI 上为 `v*` tag 构建时取 tag 名；`versionCode` 是提交数。推送 `v*` tag 后 CI 会构建签名包并发布 Release。
+
+**依赖校验**：依赖版本锁定在 `xposed/gradle.lockfile`，校验和在 `gradle/verification-metadata.xml`。升级依赖后运行：
+
+```bash
+./gradlew :xposed:dependencies --write-locks
+./gradlew --write-verification-metadata sha256 :xposed:assembleRelease :xposed:lintDebug :xposed:testDebugUnitTest
+```
+
+## 代码结构
+
+Java 代码在 `xposed/src/main/java/io/github/markjoker/timelineplus/` 下按功能分包，单元测试在 `src/test` 下对应的包里。
+
+| 包 | 内容 |
+| :--- | :--- |
+| 根包 | `MainHook`（入口，按包名和进程分发）、`ModuleSettings`（设置键名，设置页和 hook 共用） |
+| `telephony` | 运营商伪装：`CarrierSpoofHook`、`CarrierProfile` |
+| `coord` | GCJ-02 偏移：`Gcj02Hook`、`Gcj02`、`ExcludedRegions`、`ShiftMemo` |
+| `timelineentry` | 时间轴入口和签名匹配：`TimelineEntryHook`、`TimelineEntryTarget`、`SignatureTable`、`SignatureMatch`、`MapsInspector` |
+| `gps` | GPS 打点：`GpsTracker`（GMS 进程）、`GpsSettings`、`FixPolicy`、`MotionGate`、`DistanceMeter`、`GpsTrackingPolicy`、`GpsStatusContract` |
+| `ui` | 设置页：`MainActivity` 和四个 Tab 的 Fragment、`ModuleApp`、`GpsStatusClient`、`LauncherIcon` 等 |
+
+## 故障排查
+
+模块日志不进 logcat，由框架写入 `/data/adb/lspd/log/modules_*.log`（需要 root），也可以在 LSPosed 管理器的日志页查看。
+
+1. 确认模块已启用，作用域包含上面三个 Google 应用，并且启用后重启过。
+2. 每个进程会输出 `package ready: ...` 和 `carrier spoof: N method(s) return 310030 / us`。没有这些日志说明模块没加载。
+3. 地图主进程里，强制入口打开时输出 `force timeline entry: installed N getter hook(s) for ...`，关闭时输出 `force timeline entry: disabled, skip`；出现 `no matching signature` 时按上文提取签名。
+4. GMS 主进程启动时输出 `gps tracking: ready (...)`，GPS 打点打开时再输出 `gps tracking: started (...)` 和每轮一行 `cycle N ...`。「概览」显示「Google Play 服务还没加载新版模块」时，重启手机即可。
+
+## 联系作者
+
+有问题或建议，欢迎通过 Telegram 联系：[@Jax65535](https://t.me/Jax65535)。
+
+## 许可证
+
+[MIT](LICENSE)。第三方数据和图标的许可见 [NOTICE](NOTICE)。

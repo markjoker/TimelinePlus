@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Timeline Plus</string>
+    <string name="xposed_description">Turns on Google Maps Timeline where it is region-restricted, keeps the map aligned in mainland China, and feeds Timeline with GPS.</string>
+
+    <string name="settings_status_active_title">Module active</string>
+    <!-- %1$s 框架名，%2$s 框架版本，%3$d API 版本 -->
+    <string name="settings_status_active_summary">%1$s %2$s · API %3$d</string>
+    <string name="settings_status_inactive_title">Module not active</string>
+    <string name="settings_module_inactive">Enable Timeline Plus in LSPosed / Vector, then reopen this page.</string>
+
+    <string name="settings_section_maps">Google Maps</string>
+    <string name="settings_force_timeline_entry_title">Force Timeline entry</string>
+    <string name="settings_force_timeline_entry_summary">Shows \"Your Timeline\" in the Maps profile menu even when the server hides it. Turn on only if Google Play services is already recording Timeline but the entry is missing. Changes the Maps UI only, not location or recording.</string>
+    <string name="settings_section_advanced">Advanced</string>
+    <string name="settings_signatures_title">Timeline entry signature</string>
+    <string name="settings_signatures_summary">Only needed when a Maps update breaks the built-in signature (the log shows \"no matching signature\"). Paste the output of scripts/extract-signature.sh.</string>
+    <string name="settings_signatures_label">Signature</string>
+    <string name="settings_signatures_hint">cgcg|J|aywq.L,nbs.c</string>
+    <string name="settings_signatures_helper_empty">Leave empty to use the built-in table</string>
+    <plurals name="settings_signatures_helper_parsed">
+        <item quantity="one">%d signature recognized</item>
+        <item quantity="other">%d signatures recognized</item>
+    </plurals>
+    <string name="settings_signatures_error">No valid signature recognized</string>
+    <!-- 签名匹配状态。%1$s 签名（如 cgfs.J），%2$s 地图版本（如 26.49.00） -->
+    <string name="settings_match_checking">Checking installed Google Maps…</string>
+    <string name="settings_match_builtin_ok">Built-in signature %1$s matches Google Maps %2$s. No need to enter one.</string>
+    <string name="settings_match_user_ok">Your signature %1$s matches Google Maps %2$s and is used first.</string>
+    <string name="settings_match_user_fallback">Your saved signature doesn\'t match Google Maps %2$s, so the built-in %1$s is used. You can clear it.</string>
+    <!-- %1$s 地图版本 -->
+    <string name="settings_match_none">No signature matches Google Maps %1$s. Extract a new one with scripts/extract-signature.sh and enter it below.</string>
+    <string name="settings_match_no_maps">Google Maps is not installed.</string>
+    <!-- %1$s 错误信息 -->
+    <string name="settings_match_failed">Couldn\'t inspect Google Maps: %1$s</string>
+    <string name="settings_signatures_edit">Enter signature manually</string>
+    <!-- %1$s 是「已识别 N 条签名」 -->
+    <string name="settings_signatures_helper_matches">%1$s, matches current Maps</string>
+    <string name="settings_signatures_helper_no_match">%1$s, but none matches current Maps</string>
+    <string name="settings_signatures_save">Save</string>
+    <plurals name="settings_signatures_saved">
+        <item quantity="one">Saved %d signature. Force-stop Maps to apply.</item>
+        <item quantity="other">Saved %d signatures. Force-stop Maps to apply.</item>
+    </plurals>
+    <string name="settings_signatures_cleared">Cleared, using the built-in table. Force-stop Maps to apply.</string>
+
+    <string name="settings_restart_maps_hint">Saved. Force-stop Google Maps to apply.</string>
+    <string name="settings_action_maps_info">App info</string>
+    <string name="settings_back">Back</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_contact_title">Contact the author</string>
+    <string name="settings_contact_summary">Telegram @Jax65535</string>
+    <string name="settings_contact_url" translatable="false">https://t.me/Jax65535</string>
+    <string name="settings_link_failed">Couldn\'t open the link</string>
+    <string name="settings_footer">Google Maps settings are read once when Maps starts. After a change, force-stop Maps and open it again. GPS settings apply right away.</string>
+    <!-- Bottom navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_overview">Overview</string>
+    <string name="nav_settings">GPS settings</string>
+    <string name="nav_more">More</string>
+
+    <!-- Home: GPS for Timeline -->
+    <string name="settings_gps_tracking_title">GPS for Timeline</string>
+    <string name="settings_gps_tracking_summary">Requests GPS in rounds inside Google Play services, so Timeline gets satellite positions and records fuller routes. GPS only, no Wi-Fi or cell positioning. Uses more battery. Replaces running GPSLogger in the background.</string>
+    <string name="home_gps_overview">Overview</string>
+    <string name="settings_gps_saved">Saved. Google Play services applies it right away.</string>
+
+    <string name="gps_status_connecting">Connecting to Google Play services…</string>
+    <string name="gps_status_not_loaded">Google Play services hasn\'t loaded the new module yet. Reboot to apply.</string>
+    <string name="gps_status_module_inactive">Module not active, GPS for Timeline is unavailable.</string>
+    <string name="gps_status_disabled">Off</string>
+    <string name="gps_status_out_of_sync">Settings haven\'t reached Google Play services yet. Force-stop it or reboot to apply.</string>
+    <string name="gps_status_provider_off">System location is off, GPS can\'t work.</string>
+    <string name="gps_status_searching">Searching for satellites · %s so far</string>
+    <string name="gps_status_improving">Accuracy %1$s not good enough, still trying · %2$s so far</string>
+    <string name="gps_status_waiting_fix">Last fix %1$s ago (%2$s) · next round in %3$s</string>
+    <string name="gps_status_waiting">No good fix this round · next round in %s</string>
+    <string name="gps_status_still">Not moving, GPS paused · resumes on motion</string>
+    <string name="gps_status_heartbeat">Not moving, taking a heartbeat fix</string>
+    <string name="gps_status_continuous">GPS kept on · last fix %s ago</string>
+    <string name="gps_status_continuous_searching">GPS kept on · searching for satellites</string>
+
+    <string name="state_off">Off</string>
+    <string name="state_waiting">Waiting</string>
+    <string name="state_searching">Searching</string>
+    <string name="state_improving">Improving accuracy</string>
+    <string name="state_still">Paused (still)</string>
+    <string name="state_continuous">GPS kept on</string>
+    <string name="state_unavailable">Not connected</string>
+    <string name="ov_section_fix">Latest fix</string>
+    <string name="ov_section_session">This session</string>
+    <string name="ov_section_env">Environment</string>
+    <string name="ov_lat">Latitude</string>
+    <string name="ov_lng">Longitude</string>
+    <string name="ov_accuracy">Accuracy</string>
+    <string name="ov_altitude">Altitude</string>
+    <string name="ov_speed">Speed</string>
+    <string name="ov_bearing">Bearing</string>
+    <string name="ov_sats">Satellites, latest round (used / visible)</string>
+    <string name="ov_fix_time">Fix time</string>
+    <string name="ov_session_duration">Running for</string>
+    <string name="ov_cycles">Rounds</string>
+    <string name="ov_results">Satellite / assisted / inaccurate / timed out</string>
+    <string name="ov_distance">Distance moved</string>
+    <string name="ov_gps_on">GPS on for</string>
+    <string name="ov_ttff">Time to first fix (latest round)</string>
+    <string name="ov_next">Next round</string>
+    <string name="ov_last_result">Latest round</string>
+    <string name="ov_motion">Significant motion sensor</string>
+    <string name="ov_motion_last">Last motion</string>
+    <string name="ov_alarm">Wake-up alarm</string>
+    <string name="ov_provider">System GPS</string>
+    <string name="ov_settings_sync">Settings sync</string>
+    <string name="ov_note">Coordinates are WGS-84 and only shown on this device. Statistics live in memory and reset when Google Play services restarts.</string>
+    <string name="result_none">—</string>
+    <string name="result_accepted">Satellite fix</string>
+    <string name="result_assisted">System-assisted position</string>
+    <string name="result_inaccurate">Inaccurate</string>
+    <string name="result_timeout">Timed out</string>
+    <string name="result_error">GPS request failed</string>
+    <string name="value_none">—</string>
+    <string name="value_on">On</string>
+    <string name="value_off">Off</string>
+    <string name="value_available">Available</string>
+    <string name="value_unavailable">Unavailable</string>
+    <string name="value_exact">Exact</string>
+    <string name="value_inexact">Inexact (wake-up time may drift)</string>
+    <string name="value_live">Applies immediately</string>
+    <string name="value_restart_needed">Restart Google Play services</string>
+    <string name="value_now">just now</string>
+
+    <string name="fmt_seconds">%d s</string>
+    <string name="fmt_minutes_seconds">%1$d min %2$d s</string>
+    <string name="fmt_hours_minutes">%1$d h %2$d min</string>
+    <string name="fmt_days_hours">%1$d d %2$d h</string>
+    <string name="fmt_ago">%s ago</string>
+    <string name="fmt_accuracy">±%.0f m</string>
+    <string name="fmt_meters">%.0f m</string>
+    <string name="fmt_kilometers">%.2f km</string>
+    <string name="fmt_speed">%.1f km/h</string>
+    <string name="fmt_bearing">%.0f°</string>
+    <string name="fmt_coordinate" translatable="false">%.6f</string>
+    <string name="fmt_sats" translatable="false">%1$d / %2$d</string>
+    <string name="fmt_results" translatable="false">%1$d / %2$d / %3$d / %4$d</string>
+    <string name="fmt_gps_on">%1$s (%2$d%%)</string>
+
+    <string name="set_hint">Based on GPSLogger\'s general and performance options, keeping only what matters for Timeline. Google Play services applies changes right away.</string>
+    <string name="set_hint_inactive">Module not active, settings can\'t be changed.</string>
+    <string name="set_section_location">Location</string>
+    <string name="set_section_accuracy">Accuracy and timeouts</string>
+    <string name="set_section_motion">Motion detection</string>
+    <string name="set_section_other">Other</string>
+    <string name="set_interval_title">Interval</string>
+    <string name="set_interval_summary">How long to wait after a round before starting the next</string>
+    <string name="set_keep_fix_title">Keep GPS on</string>
+    <string name="set_keep_fix_summary">Don\'t turn GPS off between fixes. Smoother routes, much higher battery use. The accuracy and timeout settings below are not used when this is on.</string>
+    <string name="set_accuracy_title">Required accuracy</string>
+    <string name="set_accuracy_summary">End the round and turn GPS off once a satellite fix is at least this accurate. 0 means no requirement: the first satellite fix ends the round.</string>
+    <string name="set_retry_title">Accuracy retry time</string>
+    <string name="set_retry_summary">After the first position (including the system-assisted one, about ±30 m), how long to keep waiting for an accurate satellite fix. Outdoors it usually takes a few seconds. 0 ends the round as soon as the assisted position arrives: least battery, but satellites are rarely used.</string>
+    <string name="set_timeout_title">Round timeout</string>
+    <string name="set_timeout_summary">Give up the round if there is no good fix this long after GPS turns on. Saves battery indoors. 0 means no limit.</string>
+    <string name="set_moving_title">Only when moving</string>
+    <string name="set_moving_summary">Pause GPS when no significant motion (walking, cycling, driving) was detected since the last round, and resume as soon as motion is detected. Saves the most battery while still.</string>
+    <string name="set_moving_no_sensor">This device has no significant motion sensor, so this has no effect.</string>
+    <string name="set_heartbeat_title">Heartbeat while still</string>
+    <string name="set_heartbeat_summary">While still, take a fix anyway this often. 0 turns it off.</string>
+    <string name="set_location_settings_title">System location settings</string>
+    <string name="set_location_settings_summary">Turn system location on or off</string>
+    <string name="set_reset_title">Reset to defaults</string>
+    <string name="set_reset_summary">Resets the GPS settings above. The GPS for Timeline switch on Home is kept.</string>
+    <string name="set_reset_confirm">Reset GPS settings to defaults?</string>
+    <string name="set_reset_done">Defaults restored</string>
+    <string name="val_seconds">%d s</string>
+    <string name="val_minutes">%d min</string>
+    <string name="val_meters">%d m</string>
+    <string name="val_no_limit">No limit</string>
+    <string name="val_no_requirement">None</string>
+    <string name="val_off">Off</string>
+    <string name="dialog_range">From %1$d to %2$d</string>
+    <string name="dialog_invalid">Enter a whole number from %1$d to %2$d</string>
+    <string name="dialog_ok">OK</string>
+    <string name="dialog_cancel">Cancel</string>
+
+    <string name="more_section_app">App</string>
+    <string name="more_launcher_title">Show launcher icon</string>
+    <string name="more_launcher_summary">When off, open the module from LSPosed module settings only. Some launchers take a few seconds to refresh.</string>
+    <string name="ov_fix_source">Fix source</string>
+    <string name="value_source_satellites">Satellites</string>
+    <string name="value_source_assisted">System-assisted (no satellites)</string>
+</resources>

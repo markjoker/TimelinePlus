@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Timeline Plus</string>
+    <string name="xposed_description">在受地区限制的环境里开启 Google 地图时间轴，修正中国大陆地图偏移，并用 GPS 让时间轴记录更完整。</string>
+
+    <string name="settings_status_active_title">模块已启用</string>
+    <string name="settings_status_active_summary">%1$s %2$s · API %3$d</string>
+    <string name="settings_status_inactive_title">模块未启用</string>
+    <string name="settings_module_inactive">请先在 LSPosed / Vector 中启用 Timeline Plus，再重新打开此页面。</string>
+
+    <string name="settings_section_maps">Google 地图</string>
+    <string name="settings_force_timeline_entry_title">强制显示时间轴入口</string>
+    <string name="settings_force_timeline_entry_summary">服务器隐藏入口时，仍在地图头像菜单里显示「您的时间轴」。仅在 Google Play 服务已在记录时间轴、但地图里找不到入口时开启。只改地图界面，不影响定位和记录。</string>
+    <string name="settings_section_advanced">高级</string>
+    <string name="settings_signatures_title">时间轴入口签名</string>
+    <string name="settings_signatures_summary">仅当地图更新后内置签名失效（日志出现「no matching signature」）时需要填写。粘贴 scripts/extract-signature.sh 输出的签名即可。</string>
+    <string name="settings_signatures_label">签名</string>
+    <string name="settings_signatures_hint">cgcg|J|aywq.L,nbs.c</string>
+    <string name="settings_signatures_helper_empty">留空则使用内置签名表</string>
+    <plurals name="settings_signatures_helper_parsed">
+        <item quantity="other">已识别 %d 条签名</item>
+    </plurals>
+    <string name="settings_signatures_error">未识别到有效签名</string>
+    <string name="settings_match_checking">正在检查已安装的 Google 地图…</string>
+    <string name="settings_match_builtin_ok">内置签名 %1$s 已匹配 Google 地图 %2$s，无需填写。</string>
+    <string name="settings_match_user_ok">你填写的签名 %1$s 匹配 Google 地图 %2$s，优先使用。</string>
+    <string name="settings_match_user_fallback">你填写的签名不匹配 Google 地图 %2$s，正在使用内置签名 %1$s，可以清空。</string>
+    <string name="settings_match_none">没有签名匹配 Google 地图 %1$s。请用 scripts/extract-signature.sh 提取新签名后填写。</string>
+    <string name="settings_match_no_maps">未安装 Google 地图。</string>
+    <string name="settings_match_failed">无法检查 Google 地图：%1$s</string>
+    <string name="settings_signatures_edit">手动填写签名</string>
+    <string name="settings_signatures_helper_matches">%1$s，匹配当前地图</string>
+    <string name="settings_signatures_helper_no_match">%1$s，但都不匹配当前地图</string>
+    <string name="settings_signatures_save">保存</string>
+    <plurals name="settings_signatures_saved">
+        <item quantity="other">已保存 %d 条签名，强行停止地图后生效</item>
+    </plurals>
+    <string name="settings_signatures_cleared">已清空，改用内置签名表。强行停止地图后生效</string>
+
+    <string name="settings_restart_maps_hint">已保存。强行停止 Google 地图后生效。</string>
+    <string name="settings_action_maps_info">应用信息</string>
+    <string name="settings_back">返回</string>
+    <string name="settings_section_about">关于</string>
+    <string name="settings_contact_title">联系作者</string>
+    <string name="settings_contact_summary">Telegram @Jax65535</string>
+    <string name="settings_link_failed">无法打开链接</string>
+    <string name="settings_footer">Google 地图相关设置只在地图启动时读取一次，修改后强行停止地图再重新打开即可生效。GPS 打点设置会立即生效。</string>
+    <!-- 底部导航 -->
+    <string name="nav_home">首页</string>
+    <string name="nav_overview">概览</string>
+    <string name="nav_settings">GPS 设置</string>
+    <string name="nav_more">更多</string>
+
+    <!-- 首页：GPS 打点 -->
+    <string name="settings_gps_tracking_title">GPS 打点</string>
+    <string name="settings_gps_tracking_summary">在 Google Play 服务里分轮请求 GPS，让时间轴拿到卫星定位，路线记录更完整。只用 GPS，不用 Wi-Fi 和基站定位。会增加耗电。开启后不需要再后台运行 GPSLogger。</string>
+    <string name="home_gps_overview">查看概览</string>
+    <string name="settings_gps_saved">已保存，Google Play 服务会立即应用。</string>
+
+    <!-- GPS 状态行。%s 是时长，如「12 秒」 -->
+    <string name="gps_status_connecting">正在连接 Google Play 服务…</string>
+    <string name="gps_status_not_loaded">Google Play 服务还没加载新版模块。重启手机后生效。</string>
+    <string name="gps_status_module_inactive">模块未启用，GPS 打点不可用。</string>
+    <string name="gps_status_disabled">已关闭</string>
+    <string name="gps_status_out_of_sync">设置还没同步到 Google Play 服务，强行停止它或重启手机后生效。</string>
+    <string name="gps_status_provider_off">系统定位已关闭，GPS 无法工作。</string>
+    <string name="gps_status_searching">正在搜索卫星 · 已用 %s</string>
+    <!-- %1$s 当前精度，如「±56 米」；%2$s 已用时长 -->
+    <string name="gps_status_improving">精度 %1$s 不够，继续定位 · 已用 %2$s</string>
+    <!-- %1$s 多久前，%2$s 精度，%3$s 多久后 -->
+    <string name="gps_status_waiting_fix">上次定位 %1$s前（%2$s）· 下一轮 %3$s后</string>
+    <string name="gps_status_waiting">本轮未拿到合格定位 · 下一轮 %s后</string>
+    <string name="gps_status_still">静止，已暂停 GPS · 检测到移动后恢复</string>
+    <string name="gps_status_heartbeat">静止中，正在做心跳定位</string>
+    <string name="gps_status_continuous">GPS 常开 · 上次定位 %s前</string>
+    <string name="gps_status_continuous_searching">GPS 常开 · 正在搜索卫星</string>
+
+    <!-- 概览 -->
+    <string name="state_off">已关闭</string>
+    <string name="state_waiting">等待下一轮</string>
+    <string name="state_searching">搜星中</string>
+    <string name="state_improving">提高精度中</string>
+    <string name="state_still">静止暂停</string>
+    <string name="state_continuous">GPS 常开</string>
+    <string name="state_unavailable">未连接</string>
+    <string name="ov_section_fix">最近一次定位</string>
+    <string name="ov_section_session">本次运行</string>
+    <string name="ov_section_env">运行环境</string>
+    <string name="ov_lat">纬度</string>
+    <string name="ov_lng">经度</string>
+    <string name="ov_accuracy">精度</string>
+    <string name="ov_altitude">海拔</string>
+    <string name="ov_speed">速度</string>
+    <string name="ov_bearing">方向</string>
+    <string name="ov_sats">最近一轮卫星（使用 / 可见）</string>
+    <string name="ov_fix_time">定位时间</string>
+    <string name="ov_session_duration">运行时长</string>
+    <string name="ov_cycles">定位轮数</string>
+    <string name="ov_results">卫星 / 辅助位置 / 精度不足 / 超时</string>
+    <string name="ov_distance">移动距离</string>
+    <string name="ov_gps_on">GPS 开启时长</string>
+    <string name="ov_ttff">最近一轮首次定位用时</string>
+    <string name="ov_next">下一轮</string>
+    <string name="ov_last_result">最近一轮结果</string>
+    <string name="ov_motion">显著移动传感器</string>
+    <string name="ov_motion_last">上次检测到移动</string>
+    <string name="ov_alarm">唤醒闹钟</string>
+    <string name="ov_provider">系统 GPS</string>
+    <string name="ov_settings_sync">设置同步</string>
+    <string name="ov_note">坐标为 WGS-84，只在本机显示。统计只保存在内存里，Google Play 服务重启后清零。</string>
+    <string name="result_none">—</string>
+    <string name="result_accepted">卫星定位</string>
+    <string name="result_assisted">系统辅助位置</string>
+    <string name="result_inaccurate">精度不足</string>
+    <string name="result_timeout">超时</string>
+    <string name="result_error">请求 GPS 失败</string>
+    <string name="value_none">—</string>
+    <string name="value_on">已开启</string>
+    <string name="value_off">已关闭</string>
+    <string name="value_available">可用</string>
+    <string name="value_unavailable">不可用</string>
+    <string name="value_exact">精确</string>
+    <string name="value_inexact">非精确（唤醒时间会有偏差）</string>
+    <string name="value_live">即时生效</string>
+    <string name="value_restart_needed">需重启 Google Play 服务</string>
+    <string name="value_now">刚刚</string>
+
+    <!-- 数值格式 -->
+    <string name="fmt_seconds">%d 秒</string>
+    <string name="fmt_minutes_seconds">%1$d 分 %2$d 秒</string>
+    <string name="fmt_hours_minutes">%1$d 小时 %2$d 分</string>
+    <string name="fmt_days_hours">%1$d 天 %2$d 小时</string>
+    <string name="fmt_ago">%s前</string>
+    <string name="fmt_accuracy">±%.0f 米</string>
+    <string name="fmt_meters">%.0f 米</string>
+    <string name="fmt_kilometers">%.2f 公里</string>
+    <string name="fmt_speed">%.1f 公里/时</string>
+    <string name="fmt_bearing">%.0f°</string>
+    <!-- %1$s 时长，%2$d 占运行时长的百分比 -->
+    <string name="fmt_gps_on">%1$s（%2$d%%）</string>
+
+    <!-- GPS 设置 -->
+    <string name="set_hint">这些设置参考 GPSLogger 的常规和性能选项，只保留对时间轴有用的项。修改后 Google Play 服务会立即应用。</string>
+    <string name="set_hint_inactive">模块未启用，设置不可修改。</string>
+    <string name="set_section_location">定位</string>
+    <string name="set_section_accuracy">精度与超时</string>
+    <string name="set_section_motion">移动检测</string>
+    <string name="set_section_other">其他</string>
+    <string name="set_interval_title">定位间隔</string>
+    <string name="set_interval_summary">每轮定位结束后，等多久开始下一轮</string>
+    <string name="set_keep_fix_title">保持 GPS 开启</string>
+    <string name="set_keep_fix_summary">两次定位之间不关闭 GPS。路线更连续，但耗电明显增加。打开后，下面的精度和超时设置不再使用。</string>
+    <string name="set_accuracy_title">精度要求</string>
+    <string name="set_accuracy_summary">拿到不差于这个精度的卫星定位就结束本轮，关闭 GPS。0 表示不要求，拿到第一个卫星定位就结束。</string>
+    <string name="set_retry_title">精度重试时间</string>
+    <string name="set_retry_summary">拿到第一个定位（包括系统先给的辅助位置，约 ±30 米）后，最多再等多久争取精度达标的卫星定位。户外通常几秒就能拿到。0 表示辅助位置一到就结束本轮，最省电，但卫星很少参与。</string>
+    <string name="set_timeout_title">单轮超时</string>
+    <string name="set_timeout_summary">从打开 GPS 算起，超过这个时间仍没有合格定位就放弃本轮。室内搜不到卫星时能省电。0 表示不限。</string>
+    <string name="set_moving_title">只在移动时定位</string>
+    <string name="set_moving_summary">两轮之间没有检测到走路、骑车、开车等显著移动时暂停 GPS，检测到移动后立即恢复。静止时最省电。</string>
+    <string name="set_moving_no_sensor">这台设备没有显著移动传感器，此项不生效。</string>
+    <string name="set_heartbeat_title">静止时心跳间隔</string>
+    <string name="set_heartbeat_summary">静止期间每隔这么久仍定位一次。0 表示关闭。</string>
+    <string name="set_location_settings_title">系统定位设置</string>
+    <string name="set_location_settings_summary">打开或关闭系统定位</string>
+    <string name="set_reset_title">恢复默认设置</string>
+    <string name="set_reset_summary">把上面的 GPS 设置恢复为默认值，不影响首页的 GPS 打点开关。</string>
+    <string name="set_reset_confirm">把 GPS 设置恢复为默认值？</string>
+    <string name="set_reset_done">已恢复默认设置</string>
+    <string name="val_seconds">%d 秒</string>
+    <string name="val_minutes">%d 分钟</string>
+    <string name="val_meters">%d 米</string>
+    <string name="val_no_limit">不限</string>
+    <string name="val_no_requirement">不要求</string>
+    <string name="val_off">关闭</string>
+    <!-- %1$d 最小值，%2$d 最大值 -->
+    <string name="dialog_range">可填 %1$d 到 %2$d</string>
+    <string name="dialog_invalid">请输入 %1$d 到 %2$d 之间的整数</string>
+    <string name="dialog_ok">确定</string>
+    <string name="dialog_cancel">取消</string>
+
+    <!-- 更多 -->
+    <string name="more_section_app">应用</string>
+    <string name="more_launcher_title">显示桌面图标</string>
+    <string name="more_launcher_summary">关闭后只能从 LSPosed 的模块设置进入。部分桌面需要几秒才会刷新。</string>
+    <string name="ov_fix_source">定位来源</string>
+    <string name="value_source_satellites">卫星</string>
+    <string name="value_source_assisted">系统辅助位置（卫星未参与）</string>
+</resources>

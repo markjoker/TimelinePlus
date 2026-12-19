@@ -1,0 +1,44 @@
+package io.github.markjoker.timelineplus.gps;
+
+import static org.junit.Assert.assertEquals;
+
+import org.junit.Test;
+
+import io.github.markjoker.timelineplus.gps.MotionGate.Decision;
+
+public class MotionGateTest {
+    private static final long MIN = 60_000L;
+
+    @Test
+    public void runsWhenGatingOffOrSensorMissing() {
+        assertEquals(Decision.RUN, MotionGate.decide(false, true, false, 10 * MIN, 0, 0));
+        assertEquals(Decision.RUN, MotionGate.decide(true, false, false, 10 * MIN, 0, 0));
+    }
+
+    @Test
+    public void runsAfterMotionSkipsWithout() {
+        assertEquals(Decision.RUN, MotionGate.decide(true, true, true, 10 * MIN, 9 * MIN, 0));
+        assertEquals(Decision.SKIP, MotionGate.decide(true, true, false, 10 * MIN, 9 * MIN, 0));
+    }
+
+    @Test
+    public void heartbeatWhenStillLongEnough() {
+        long last = 100 * MIN;
+        assertEquals(Decision.SKIP, MotionGate.decide(true, true, false, last + 29 * MIN, last, 30));
+        assertEquals(Decision.HEARTBEAT, MotionGate.decide(true, true, false, last + 30 * MIN, last, 30));
+    }
+
+    @Test
+    public void nextStillCheckIsRearmOrHeartbeat() {
+        long rearm = 5 * MIN;
+        long now = 100 * MIN;
+        // 没有心跳：按重挂周期
+        assertEquals(now + rearm, MotionGate.nextStillCheck(now, now - MIN, 0, rearm));
+        // 心跳先到期
+        assertEquals(now + 2 * MIN, MotionGate.nextStillCheck(now, now - 28 * MIN, 30, rearm));
+        // 心跳已过期：立即检查
+        assertEquals(now, MotionGate.nextStillCheck(now, now - 60 * MIN, 30, rearm));
+        // 心跳晚于重挂周期
+        assertEquals(now + rearm, MotionGate.nextStillCheck(now, now, 30, rearm));
+    }
+}

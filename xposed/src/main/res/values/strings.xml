@@ -189,4 +189,19 @@
     <string name="ov_fix_source">Fix source</string>
     <string name="value_source_satellites">Satellites</string>
     <string name="value_source_assisted">System-assisted (no satellites)</string>
+    <!-- Daily movement -->
+    <string name="ov_section_daily">Daily movement</string>
+    <string name="daily_prev">Previous day</string>
+    <string name="daily_next">Next day</string>
+    <string name="daily_today">Today · %s</string>
+    <string name="daily_yesterday">Yesterday · %s</string>
+    <string name="daily_gps_on">GPS on %s</string>
+    <string name="daily_empty">No movement recorded this day</string>
+    <string name="chart_tooltip">%1$s–%2$s · %3$s · GPS %4$s</string>
+    <string name="chart_gps_off">off</string>
+    <string name="chart_description">Moved %1$s, GPS on %2$s</string>
+    <string name="set_clear_history_title">Clear movement history</string>
+    <string name="set_clear_history_summary">Deletes all records behind the Daily movement chart on Overview</string>
+    <string name="set_clear_history_confirm">Clear all movement history? This can\'t be undone.</string>
+    <string name="set_clear_history_done">Movement history cleared</string>
 </resources>

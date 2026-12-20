@@ -2,6 +2,9 @@ package io.github.markjoker.timelineplus.ui;
 
 import android.content.Context;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.format.DateFormat;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -15,7 +18,17 @@ import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 import io.github.markjoker.timelineplus.R;
+import io.github.markjoker.timelineplus.history.HistoryDb;
 
 /**
  * 概览：参考 GPSLogger 主页面，显示 GPS 打点的运行状态、最近一次定位、本次运行统计和运行环境。
@@ -31,6 +44,26 @@ public class OverviewFragment extends TabFragment {
     private TextView sessionDuration, cycles, results, distance, gpsOn, ttff, next, lastResult;
     private TextView motion, motionLast, alarm, provider, settingsSync;
 
+    // 每日移动
+    private View dailyPrev;
+    private View dailyNext;
+    private TextView dailyDate;
+    private TextView dailyTotal;
+    private TextView dailyGps;
+    private TextView dailyEmpty;
+    private DailyMovementChart dailyChart;
+    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final ZoneId zone = ZoneId.systemDefault();
+    private LocalDate shownDay = LocalDate.now(zone);
+    /** 显示的是今天时，跨过午夜自动跟到新的一天。 */
+    private boolean followToday = true;
+    private List<HistoryDb.Row> rows = Collections.emptyList();
+    private LocalDate rowsDay;
+    private long earliestStart = -1;
+    private long lastLiveStart = -1;
+    private long lastLoadAt;
+
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
@@ -40,6 +73,17 @@ public class OverviewFragment extends TabFragment {
 
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        dailyPrev = view.findViewById(R.id.daily_prev);
+        dailyNext = view.findViewById(R.id.daily_next);
+        dailyDate = view.findViewById(R.id.daily_date);
+        dailyTotal = view.findViewById(R.id.daily_total);
+        dailyGps = view.findViewById(R.id.daily_gps);
+        dailyEmpty = view.findViewById(R.id.daily_empty);
+        dailyChart = view.findViewById(R.id.daily_chart);
+        dailyPrev.setOnClickListener(v -> changeDay(-1));
+        dailyNext.setOnClickListener(v -> changeDay(1));
+        dailyChart.setOnSwipeListener(this::changeDay);
+
         stateCard = view.findViewById(R.id.ov_state_card);
         stateTitle = view.findViewById(R.id.ov_state_title);
         stateSummary = view.findViewById(R.id.ov_state_summary);
@@ -93,6 +137,111 @@ public class OverviewFragment extends TabFragment {
     }
 
     @Override
+    public void onResume() {
+        super.onResume();
+        loadDay();
+    }
+
+    @Override
+    public void onHiddenChanged(boolean hidden) {
+        super.onHiddenChanged(hidden);
+        if (!hidden && hasView()) loadDay();
+    }
+
+    @Override
+    public void onDestroy() {
+        io.shutdownNow();
+        super.onDestroy();
+    }
+
+    // ---- 每日移动 ----
+
+    private void changeDay(int delta) {
+        LocalDate today = LocalDate.now(zone);
+        LocalDate target = shownDay.plusDays(delta);
+        if (target.isAfter(today)) return;
+        if (delta < 0 && (earliestStart < 0 || earliestStart >= DayData.dayStartSeconds(shownDay, zone))) return;
+        shownDay = target;
+        followToday = target.equals(today);
+        renderDaily();
+        loadDay();
+    }
+
+    /** 在后台读这一天的数据和最早记录的时间，读完再画。 */
+    private void loadDay() {
+        if (io.isShutdown() || getContext() == null) return;
+        final LocalDate day = shownDay;
+        final Context app = requireContext().getApplicationContext();
+        lastLoadAt = System.currentTimeMillis();
+        io.execute(() -> {
+            List<HistoryDb.Row> r;
+            long earliest;
+            try {
+                HistoryDb db = HistoryDb.get(app);
+                r = db.range(DayData.dayStartSeconds(day, zone), DayData.dayStartSeconds(day.plusDays(1), zone));
+                earliest = db.earliestStart();
+            } catch (RuntimeException e) {
+                r = Collections.emptyList();
+                earliest = -1;
+            }
+            final List<HistoryDb.Row> loaded = r;
+            final long first = earliest;
+            main.post(() -> {
+                if (!hasView() || !day.equals(shownDay)) return;
+                rows = loaded;
+                rowsDay = day;
+                earliestStart = first;
+                renderDaily();
+            });
+        });
+    }
+
+    private void renderDaily() {
+        Context c = getContext();
+        if (c == null) return;
+        LocalDate today = LocalDate.now(zone);
+        dailyDate.setText(dayTitle(c, shownDay, today));
+        dailyNext.setEnabled(shownDay.isBefore(today));
+        dailyPrev.setEnabled(earliestStart >= 0 && earliestStart < DayData.dayStartSeconds(shownDay, zone));
+        List<HistoryDb.Row> r = shownDay.equals(rowsDay) ? rows : Collections.emptyList();
+        GpsStatus s = host().gpsStatus();
+        long liveStart = s != null ? s.bucketStart : -1;
+        DayData d = DayData.build(shownDay, zone, r, System.currentTimeMillis() / 1000, liveStart,
+                s != null ? s.bucketDistanceM : 0, s != null ? s.bucketGpsOnMs : 0);
+        dailyChart.setData(d, zone);
+        dailyTotal.setText(Formats.distance(c, d.totalDistance()));
+        dailyGps.setText(c.getString(R.string.daily_gps_on, Formats.duration(c, d.totalGpsOnSeconds() * 1000L)));
+        dailyEmpty.setVisibility(d.isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
+    private static String dayTitle(Context c, LocalDate day, LocalDate today) {
+        Locale locale = Locale.getDefault();
+        String date = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "MMMdEEE"), locale)
+                .format(day);
+        if (day.equals(today)) return c.getString(R.string.daily_today, date);
+        if (day.equals(today.minusDays(1))) return c.getString(R.string.daily_yesterday, date);
+        return date;
+    }
+
+    /** 状态更新时：跨午夜跟到新的一天；一格结束（已经交给数据库）或隔一分钟重新读一次。 */
+    private void updateDailyFromStatus(GpsStatus s) {
+        LocalDate today = LocalDate.now(zone);
+        if (followToday && !today.equals(shownDay)) {
+            shownDay = today;
+            loadDay();
+            return;
+        }
+        long liveStart = s != null ? s.bucketStart : -1;
+        boolean bucketRolled = liveStart != lastLiveStart && lastLiveStart != -1;
+        lastLiveStart = liveStart;
+        if (shownDay.equals(today) && (bucketRolled || System.currentTimeMillis() - lastLoadAt > 60_000)) {
+            // 上一格刚结束时 GMS 可能还没交到数据库，稍等再读
+            main.postDelayed(this::loadDay, bucketRolled ? 3000 : 0);
+        }
+        renderDaily();
+    }
+
+    @Override
     void onGpsStatus() {
         Context c = requireContext();
         GpsStatusText t = GpsStatusText.describe(c, host());
@@ -101,6 +250,7 @@ public class OverviewFragment extends TabFragment {
         applyTone(t.tone);
 
         GpsStatus s = host().gpsStatus();
+        updateDailyFromStatus(s);
         progress.setVisibility(s != null && s.gpsOn() ? View.VISIBLE : View.GONE);
         String none = c.getString(R.string.value_none);
         if (s == null) {

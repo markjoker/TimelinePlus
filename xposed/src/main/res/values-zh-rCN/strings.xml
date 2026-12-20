@@ -188,4 +188,20 @@
     <string name="ov_fix_source">定位来源</string>
     <string name="value_source_satellites">卫星</string>
     <string name="value_source_assisted">系统辅助位置（卫星未参与）</string>
+    <!-- 每日移动 -->
+    <string name="ov_section_daily">每日移动</string>
+    <string name="daily_prev">前一天</string>
+    <string name="daily_next">后一天</string>
+    <string name="daily_today">今天 · %s</string>
+    <string name="daily_yesterday">昨天 · %s</string>
+    <string name="daily_gps_on">GPS 开启 %s</string>
+    <string name="daily_empty">这一天没有移动记录</string>
+    <!-- %1$s 开始时间，%2$s 结束时间，%3$s 距离，%4$s GPS 开启时长 -->
+    <string name="chart_tooltip">%1$s–%2$s · %3$s · GPS %4$s</string>
+    <string name="chart_gps_off">未开启</string>
+    <string name="chart_description">当天移动 %1$s，GPS 开启 %2$s</string>
+    <string name="set_clear_history_title">清除移动历史</string>
+    <string name="set_clear_history_summary">删除「概览」里每日移动图保存的所有记录</string>
+    <string name="set_clear_history_confirm">清除所有移动历史？此操作无法撤销。</string>
+    <string name="set_clear_history_done">已清除移动历史</string>
 </resources>

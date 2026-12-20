@@ -43,6 +43,10 @@ final class GpsStatus {
     final long motionAgeMs;
     final boolean exactAlarm;
     final boolean providerEnabled;
+    final long bucketStart;
+    final double bucketDistanceM;
+    final long bucketGpsOnMs;
+    final int historyPending;
 
     private GpsStatus(Intent i) {
         receivedAt = SystemClock.elapsedRealtime();
@@ -80,6 +84,10 @@ final class GpsStatus {
         motionAgeMs = i.getLongExtra(EXTRA_MOTION_AGE_MS, -1);
         exactAlarm = i.getBooleanExtra(EXTRA_EXACT_ALARM, false);
         providerEnabled = i.getBooleanExtra(EXTRA_PROVIDER_ENABLED, true);
+        bucketStart = i.getLongExtra(EXTRA_BUCKET_START, -1);
+        bucketDistanceM = i.getDoubleExtra(EXTRA_BUCKET_DISTANCE_M, 0);
+        bucketGpsOnMs = i.getLongExtra(EXTRA_BUCKET_GPS_ON_MS, 0);
+        historyPending = i.getIntExtra(EXTRA_HISTORY_PENDING, 0);
     }
 
     static GpsStatus from(Intent intent) {

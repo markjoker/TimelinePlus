@@ -25,6 +25,7 @@ import com.google.android.material.textfield.TextInputLayout;
 import io.github.markjoker.timelineplus.ModuleSettings;
 import io.github.markjoker.timelineplus.R;
 import io.github.markjoker.timelineplus.gps.GpsSettings;
+import io.github.markjoker.timelineplus.history.HistoryDb;
 
 /**
  * GPS 设置：参考 GPSLogger 的常规和性能菜单，只保留对时间轴有用的项。
@@ -41,6 +42,7 @@ public class GpsSettingsFragment extends TabFragment {
     private SettingRow heartbeat;
     private SettingRow locationSettings;
     private SettingRow reset;
+    private SettingRow clearHistory;
     private boolean syncing;
 
     @Nullable
@@ -93,6 +95,8 @@ public class GpsSettingsFragment extends TabFragment {
         locationSettings.view.setOnClickListener(v -> openLocationSettings());
         reset = SettingRow.addLink(other, R.string.set_reset_title, R.string.set_reset_summary);
         reset.view.setOnClickListener(v -> confirmReset());
+        clearHistory = SettingRow.addLink(other, R.string.set_clear_history_title, R.string.set_clear_history_summary);
+        clearHistory.view.setOnClickListener(v -> confirmClearHistory());
 
         super.onViewCreated(view, savedInstanceState);
     }
@@ -255,6 +259,22 @@ public class GpsSettingsFragment extends TabFragment {
                     host().showMessage(getString(R.string.set_reset_done));
                     host().refreshGpsStatus();
                     onModuleChanged();
+                })
+                .setNegativeButton(R.string.dialog_cancel, null)
+                .show();
+    }
+
+    private void confirmClearHistory() {
+        new MaterialAlertDialogBuilder(requireContext())
+                .setMessage(R.string.set_clear_history_confirm)
+                .setPositiveButton(R.string.set_clear_history_title, (d, w) -> {
+                    final android.content.Context app = requireContext().getApplicationContext();
+                    new Thread(() -> {
+                        HistoryDb.get(app).clear();
+                        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                            if (isAdded()) host().showMessage(getString(R.string.set_clear_history_done));
+                        });
+                    }, "TimelinePlus-clear-history").start();
                 })
                 .setNegativeButton(R.string.dialog_cancel, null)
                 .show();

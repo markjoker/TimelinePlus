@@ -32,7 +32,7 @@
 | Tab | 内容 |
 | :--- | :--- |
 | 首页 | 模块状态、强制显示时间轴入口、GPS 打点开关和一行实时状态 |
-| 概览 | GPS 打点的运行状态、最近一次定位、本次运行统计、运行环境 |
+| 概览 | 每日移动图、GPS 打点的运行状态、最近一次定位、本次运行统计、运行环境 |
 | GPS 设置 | GPS 打点的各项参数（见下文） |
 | 更多 | 时间轴入口签名、显示桌面图标、关于 |
 
@@ -145,6 +145,13 @@ git diff xposed/src/main/resources/region_boundaries.txt   # 提交前检查边�
 
 **系统辅助位置**：小米的定位层收到 GPS 请求后，会先把它的网络定位（国内 Wi-Fi 和基站数据）当作 gps 定位送出，精度约 ±30 米，这时卫星还没开始工作。GMS 照样会收到并交给时间轴，但不能据此结束本轮，否则卫星永远用不上。所以它只算「第一个定位」，之后最多再等「精度重试时间」争取卫星定位，等不到就以「系统辅助位置」结束本轮。实测户外首次卫星定位中位数 3 秒、90% 在 9 秒内；室内拿不到卫星时，每轮 GPS 约开 15 秒。
 
+**每日移动图**：「概览」顶部按 15 分钟一格画出当天移动了多少米（柱子）、累计距离（曲线）和 GPS 开了多久（下方色带）。按住或拖动查看某一格，左右箭头或快速左右滑动切换日期。
+
+- 距离只用卫星定位累计，静止时的抖动和系统辅助位置不计入；用的是每 30 秒左右一个点的直线连线，和 Google 时间轴显示的距离可能不同。
+- 数据只有每格的距离、GPS 开启时长和定位次数，**不存坐标**。GMS 进程每结束一格就交给模块 app，存在模块自己的数据库（`history.db`）里，保留一年。模块 app 用一个只接受 Google Play 服务写入的 ContentProvider 接收数据。
+- 交不上时先在 GMS 进程里排队，最多 7 天。GMS 重启时，当前这一格还没交出的数据（最多 15 分钟）会丢失。
+- 「GPS 设置 → 其他 → 清除移动历史」可以删除全部记录。
+
 **最小间隔为什么是 15 秒**：不是系统限制，系统允许每秒一次。时间轴在 GMS 里的客户端设置了 `minUpdateInterval=15s`，更密的定位它不会多收。
 
 **确认是否生效**：「概览」Tab 显示运行状态、最近一次定位、卫星数、各结果的轮数和 GPS 开启时长占比，数据来自 GMS 进程，只保存在内存里。模块日志每轮一行（不记录坐标）：
@@ -193,7 +200,8 @@ Java 代码在 `xposed/src/main/java/io/github/markjoker/timelineplus/` 下按�
 | `coord` | GCJ-02 偏移：`Gcj02Hook`、`Gcj02`、`ExcludedRegions`、`ShiftMemo` |
 | `timelineentry` | 时间轴入口和签名匹配：`TimelineEntryHook`、`TimelineEntryTarget`、`SignatureTable`、`SignatureMatch`、`MapsInspector` |
 | `gps` | GPS 打点：`GpsTracker`（GMS 进程）、`GpsSettings`、`FixPolicy`、`MotionGate`、`DistanceMeter`、`GpsTrackingPolicy`、`GpsStatusContract` |
-| `ui` | 设置页：`MainActivity` 和四个 Tab 的 Fragment、`ModuleApp`、`GpsStatusClient`、`LauncherIcon` 等 |
+| `history` | 每日移动历史：`HistoryProvider`（接收 GMS 交来的数据）、`HistoryDb`、`HistoryContract` |
+| `ui` | 设置页：`MainActivity` 和四个 Tab 的 Fragment、每日移动图 `DailyMovementChart`、`ModuleApp`、`GpsStatusClient`、`LauncherIcon` 等 |
 
 ## 故障排查
 

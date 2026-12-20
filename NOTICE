@@ -21,7 +21,8 @@ This project bundles third-party material under the following licenses.
    ic_send, ic_open_in_new, ic_status_active (check_circle), ic_status_inactive
    (error), ic_status_failed (cancel), ic_nav_home (home), ic_nav_overview
    (gps_fixed), ic_nav_settings (tune), ic_nav_more (more_horiz) and
-   ic_chevron_right (chevron_right) are Material Icons by Google.
+   ic_chevron_right (chevron_right) and ic_chevron_left (chevron_left) are
+   Material Icons by Google.
 
    Source: https://github.com/google/material-design-icons
    License: Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0

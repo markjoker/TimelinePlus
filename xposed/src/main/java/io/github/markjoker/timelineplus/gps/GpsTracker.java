@@ -22,6 +22,8 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.SystemClock;
 
+import java.util.List;
+
 import io.github.markjoker.timelineplus.MainHook;
 import io.github.markjoker.timelineplus.ModuleSettings;
 
@@ -89,10 +91,15 @@ public final class GpsTracker {
     private long gpsOnTotal;
     private long lastTtff = -1;
     private final DistanceMeter distance = new DistanceMeter();
+    /** 每日移动图：按 15 分钟累加，结束的格子交给模块 app 保存。 */
+    private final BucketAccumulator buckets = new BucketAccumulator();
+    private HistoryUploader history;
 
     // GPS 请求和当前一轮
     private boolean gpsOn;
     private long gpsOnSince;
+    /** 和 gpsOnSince 同一时刻的墙上时间，用于按格子拆分 GPS 开启时长。 */
+    private long gpsOnSinceWall;
     private long cycleStart;
     /** 本轮第一个定位（含辅助位置）的时间，精度重试从这里算。 */
     private long firstFixAt;
@@ -260,6 +267,7 @@ public final class GpsTracker {
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         exactAlarm = Build.VERSION.SDK_INT < Build.VERSION_CODES.S
                 || alarmManager.canScheduleExactAlarms();
+        history = new HistoryUploader(module, ctx);
         // 闹钟只接受本应用发来的；状态查询要接受模块 app 发来的，所以导出
         register(alarmReceiver, ACTION_ALARM, false);
         register(queryReceiver, ACTION_QUERY, true);
@@ -340,6 +348,7 @@ public final class GpsTracker {
         sessionActive = false;
         cancelAlarm();
         stopGps();
+        if (history != null) history.submit(buckets.takeAll());
         disarmMotion();
         setState(STATE_OFF);
         module.log("gps tracking: stopped after %d cycle(s), %d fix(es)", cycles, fixes);
@@ -473,6 +482,14 @@ public final class GpsTracker {
     // ---- 事件 ----
 
     private void onFix(Location loc) {
+        try {
+            handleFix(loc);
+        } finally {
+            saveFinishedBuckets();
+        }
+    }
+
+    private void handleFix(Location loc) {
         long now = now();
         fixes++;
         lastFix = loc;
@@ -484,6 +501,7 @@ public final class GpsTracker {
         // 关 GPS 后才送到的定位只更新显示
         if (!continuous && !inCycle) return;
         if (firstFixAt == 0) firstFixAt = now;
+        if (fromSatellites) buckets.addFix(System.currentTimeMillis());
         if (fromSatellites && firstSatFixAt == 0) {
             firstSatFixAt = now;
             lastTtff = now - cycleStart;
@@ -527,11 +545,32 @@ public final class GpsTracker {
     }
 
     private void addDistance(Location loc) {
-        distance.add(loc.getLatitude(), loc.getLongitude(),
+        double before = distance.totalMeters();
+        double after = distance.add(loc.getLatitude(), loc.getLongitude(),
                 loc.hasAccuracy() ? loc.getAccuracy() : Float.NaN);
+        buckets.addDistance(System.currentTimeMillis(), after - before);
+    }
+
+    /** 把已经结束的格子交出去；没有新格子时重试之前没交上的。 */
+    private void saveFinishedBuckets() {
+        if (history == null) return;
+        List<BucketAccumulator.Bucket> done = buckets.takeCompleted(System.currentTimeMillis());
+        if (!done.isEmpty()) {
+            history.submit(done);
+        } else {
+            history.flush();
+        }
     }
 
     private void onAlarm() {
+        try {
+            handleAlarm();
+        } finally {
+            saveFinishedBuckets();
+        }
+    }
+
+    private void handleAlarm() {
         if (!sessionActive || alarmAt == 0) return;
         // 闹钟被重新设置前已经发出的旧广播：时间没到，忽略
         if (now() + 500 < alarmAt) return;
@@ -601,6 +640,7 @@ public final class GpsTracker {
         }
         gpsOn = true;
         gpsOnSince = now();
+        gpsOnSinceWall = System.currentTimeMillis();
         gnssFirstFix = false;
         satsInView = -1;
         satsUsed = -1;
@@ -616,6 +656,7 @@ public final class GpsTracker {
             module.log("gps tracking: remove updates failed: %s", e);
         }
         gpsOnTotal += now() - gpsOnSince;
+        buckets.addGpsOn(gpsOnSinceWall, System.currentTimeMillis());
         gpsOn = false;
     }
 
@@ -723,6 +764,16 @@ public final class GpsTracker {
             providerEnabled = false;
         }
         reply.putExtra(EXTRA_PROVIDER_ENABLED, providerEnabled);
+        // 正在累加的这一格（GPS 开着的部分实时算上），概览页的每日移动图用
+        long wall = System.currentTimeMillis();
+        long bucketStart = BucketAccumulator.bucketStartSeconds(wall);
+        BucketAccumulator.Bucket cur = buckets.current(wall);
+        long bucketGpsOn = cur != null ? cur.gpsOnMillis : 0;
+        if (gpsOn) bucketGpsOn += wall - Math.max(gpsOnSinceWall, bucketStart * 1000);
+        reply.putExtra(EXTRA_BUCKET_START, bucketStart);
+        reply.putExtra(EXTRA_BUCKET_DISTANCE_M, cur != null ? cur.distanceMeters : 0.0);
+        reply.putExtra(EXTRA_BUCKET_GPS_ON_MS, bucketGpsOn);
+        reply.putExtra(EXTRA_HISTORY_PENDING, history != null ? history.pendingCount() : 0);
         try {
             app.sendBroadcast(reply);
         } catch (Throwable e) {

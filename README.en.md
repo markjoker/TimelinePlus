@@ -45,7 +45,7 @@ A bottom navigation bar has four tabs:
 | Tab | Contents |
 | :--- | :--- |
 | Home | Module status, Force Timeline entry, the GPS for Timeline switch and a live status line |
-| Overview | State, latest fix, session statistics and environment of GPS for Timeline |
+| Overview | Daily movement chart, state, latest fix, session statistics and environment of GPS for Timeline |
 | GPS settings | GPS for Timeline options (below) |
 | More | Timeline entry signature, launcher icon, about |
 
@@ -212,6 +212,13 @@ then waits up to the accuracy retry time for a satellite fix and otherwise ends
 as "system-assisted". Outdoors the first satellite fix took a median of 3 s
 (9 s at the 90th percentile); indoors GPS stays on about 15 s per round.
 
+**Daily movement chart**: the top of Overview shows, in 15-minute slots, how far you moved (bars), the running total (curve) and how long GPS was on (strip below). Press or drag to inspect a slot; use the arrows or a quick horizontal swipe to change the day.
+
+- Distance only counts satellite fixes, ignoring jitter while still and system-assisted positions. It joins fixes about 30 s apart with straight lines, so it can differ from what Google Timeline shows.
+- Only distance, GPS-on time and fix count per slot are stored, **no coordinates**. The GMS process hands each finished slot to the module app, which keeps it in its own database (`history.db`) for one year, through a ContentProvider that only accepts writes from Google Play services.
+- If handing over fails, slots queue in the GMS process for up to 7 days. When GMS restarts, the current unsaved slot (up to 15 minutes) is lost.
+- "GPS settings → Other → Clear movement history" deletes all records.
+
 **Why the interval floor is 15 s**: not a system limit (the system allows one
 fix per second). Timeline's GMS client sets `minUpdateInterval=15s`, so denser
 fixes don't reach it.
@@ -274,7 +281,8 @@ split by feature; unit tests are in the matching packages under `src/test`.
 | `coord` | GCJ-02 offset: `Gcj02Hook`, `Gcj02`, `ExcludedRegions`, `ShiftMemo` |
 | `timelineentry` | Timeline entry and signature matching: `TimelineEntryHook`, `TimelineEntryTarget`, `SignatureTable`, `SignatureMatch`, `MapsInspector` |
 | `gps` | GPS for Timeline: `GpsTracker` (GMS process), `GpsSettings`, `FixPolicy`, `MotionGate`, `DistanceMeter`, `GpsTrackingPolicy`, `GpsStatusContract` |
-| `ui` | Settings page: `MainActivity` and the tab fragments, `ModuleApp`, `GpsStatusClient`, `LauncherIcon` and helpers |
+| `history` | Daily movement history: `HistoryProvider` (receives data from GMS), `HistoryDb`, `HistoryContract` |
+| `ui` | Settings page: `MainActivity` and the tab fragments, the `DailyMovementChart` view, `ModuleApp`, `GpsStatusClient`, `LauncherIcon` and helpers |
 
 ## Troubleshooting
 

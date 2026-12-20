@@ -21,6 +21,13 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.TimelinePlus">
 
+        <!-- 每日移动历史：GMS 进程里的 GPS 打点把每 15 分钟的距离交到这里保存。
+             需要导出给 GMS 调用；HistoryProvider 只接受 Google Play 服务写入，不提供读取 -->
+        <provider
+            android:name=".history.HistoryProvider"
+            android:authorities="io.github.markjoker.timelineplus.history"
+            android:exported="true" />
+
         <!-- 设置页：从 LSPosed / Vector 的「模块设置」进入 -->
         <activity
             android:name=".ui.MainActivity"

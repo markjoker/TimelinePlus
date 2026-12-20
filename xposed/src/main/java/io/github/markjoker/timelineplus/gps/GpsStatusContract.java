@@ -73,6 +73,12 @@ public final class GpsStatusContract {
     public static final String EXTRA_MOTION_AGE_MS = "motion_age_ms";
     public static final String EXTRA_EXACT_ALARM = "exact_alarm";
     public static final String EXTRA_PROVIDER_ENABLED = "provider_enabled";
+    /** 正在累加的 15 分钟格子：开始时间（UTC 秒）、距离、GPS 开启时长（含正在开着的部分）。 */
+    public static final String EXTRA_BUCKET_START = "bucket_start";
+    public static final String EXTRA_BUCKET_DISTANCE_M = "bucket_distance_m";
+    public static final String EXTRA_BUCKET_GPS_ON_MS = "bucket_gps_on_ms";
+    /** 还没交给模块 app 保存的格子数。 */
+    public static final String EXTRA_HISTORY_PENDING = "history_pending";
 
     private GpsStatusContract() {
     }

@@ -125,6 +125,9 @@ public final class GpsTracker {
     /** 连续多少轮没检测到移动；达到 MotionGate.MISSES_BEFORE_PAUSE 才暂停。 */
     private int motionMisses;
     private long lastMotionAt;
+    /** 传感器挂着且还没触发；只在 worker 线程读写。 */
+    private boolean motionArmed;
+    private long motionArmedAt;
 
     /** SharedPreferences 只弱引用监听器，必须由这里持有。 */
     private final SharedPreferences.OnSharedPreferenceChangeListener prefsListener =
@@ -597,7 +600,8 @@ public final class GpsTracker {
                 resume();
                 break;
             case STATE_STILL:
-                // 重挂传感器；心跳到期时定位一次
+                // 重挂传感器（长时间不触发可能失灵）；心跳到期时定位一次
+                disarmMotion();
                 if (settings.keepFix) {
                     checkStillContinuous();
                 } else {
@@ -620,10 +624,17 @@ public final class GpsTracker {
     }
 
     private void onMotion() {
+        // 一次性传感器触发后自动失效
+        motionArmed = false;
         motionSinceLastCycle = true;
         motionMisses = 0;
         lastMotionAt = now();
-        if (!sessionActive || !STATE_STILL.equals(state)) return;
+        if (!sessionActive) return;
+        if (!STATE_STILL.equals(state)) {
+            // 定位中：马上重挂，让它尽早开始累计下一段运动，不等到下一次检查
+            armMotion();
+            return;
+        }
         module.log("gps tracking: motion detected, resume");
         cancelAlarm();
         resume();
@@ -672,18 +683,26 @@ public final class GpsTracker {
         gpsOn = false;
     }
 
-    /** 挂上一次性的显著移动传感器；只在开了「只在移动时定位」时用。 */
+    /**
+     * 挂上一次性的显著移动传感器；只在开了「只在移动时定位」时用。
+     * 已经挂着、还没触发的不动它，见 {@link MotionGate#needsRearm}。
+     */
     private void armMotion() {
         if (!gatingActive()) return;
+        long now = now();
+        if (!MotionGate.needsRearm(motionArmed, motionArmedAt, now, STILL_REARM_MS)) return;
         try {
             sensorManager.cancelTriggerSensor(motionListener, motionSensor);
-            sensorManager.requestTriggerSensor(motionListener, motionSensor);
+            motionArmed = sensorManager.requestTriggerSensor(motionListener, motionSensor);
+            motionArmedAt = now;
         } catch (Throwable e) {
+            motionArmed = false;
             module.log("gps tracking: arm motion sensor failed: %s", e);
         }
     }
 
     private void disarmMotion() {
+        motionArmed = false;
         if (motionSensor == null || sensorManager == null) return;
         try {
             sensorManager.cancelTriggerSensor(motionListener, motionSensor);

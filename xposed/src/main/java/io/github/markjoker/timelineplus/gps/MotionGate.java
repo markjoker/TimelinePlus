@@ -41,6 +41,15 @@ final class MotionGate {
     }
 
     /**
+     * 是否需要（重新）挂传感器。显著移动传感器挂上后要累计一段时间的运动才触发（小米 13 Pro 上约 10～20 秒），
+     * 每次检查都取消重挂会把这段累计清掉，慢走时永远等不到触发。所以只在还没挂、已经触发过（一次性的，
+     * 触发后自动失效），或挂了太久可能失灵时才重挂。
+     */
+    static boolean needsRearm(boolean armed, long armedAt, long now, long maxAgeMillis) {
+        return !armed || now - armedAt >= maxAgeMillis;
+    }
+
+    /**
      * 静止时下一次检查的时间：重挂传感器的周期，和心跳到期时间取较早者。
      * 系统的显著移动传感器长时间不触发后可能失灵（issuetracker 259298110），GPSLogger 也定期重挂。
      */

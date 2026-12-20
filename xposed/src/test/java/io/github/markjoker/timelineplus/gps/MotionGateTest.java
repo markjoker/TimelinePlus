@@ -1,6 +1,8 @@
 package io.github.markjoker.timelineplus.gps;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -36,6 +38,19 @@ public class MotionGateTest {
         assertEquals(Decision.HEARTBEAT, MotionGate.decide(true, true, false, 3, last + 30 * MIN, last, 30));
         // 还没确认静止时不算心跳，照常定位
         assertEquals(Decision.RUN, MotionGate.decide(true, true, false, 1, last + 30 * MIN, last, 30));
+    }
+
+    @Test
+    public void armedSensorIsNotResetEveryCheck() {
+        long max = 5 * MIN;
+        long now = 100 * MIN;
+        // 没挂或已触发：要挂
+        assertTrue(MotionGate.needsRearm(false, now - 1000, now, max));
+        // 挂着还没触发：每 15 秒一次的检查不能把它重挂（会清掉传感器正在累计的运动）
+        assertFalse(MotionGate.needsRearm(true, now - 15_000, now, max));
+        assertFalse(MotionGate.needsRearm(true, now - max + 1, now, max));
+        // 挂了太久可能失灵：重挂
+        assertTrue(MotionGate.needsRearm(true, now - max, now, max));
     }
 
     @Test

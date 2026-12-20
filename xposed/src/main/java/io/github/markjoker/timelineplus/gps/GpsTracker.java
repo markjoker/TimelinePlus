@@ -528,6 +528,18 @@ public final class GpsTracker {
         }
     }
 
+    /**
+     * 概览显示的海拔：只用卫星定位的（小米先送出的辅助位置把海拔填成 0，还声称有海拔）；
+     * 优先用平均海平面高度（Android 14+ 由系统提供），否则用 GPS 给出的 WGS-84 椭球高度。
+     */
+    private static double altitudeOf(Location loc, boolean fromSatellites) {
+        if (!fromSatellites) return Double.NaN;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && loc.hasMslAltitude()) {
+            return loc.getMslAltitudeMeters();
+        }
+        return loc.hasAltitude() ? loc.getAltitude() : Double.NaN;
+    }
+
     /** 重试到期时的结果：拿到过卫星定位但精度不够，或者只有系统辅助位置。 */
     private String giveUpResult() {
         return firstSatFixAt > 0 ? RESULT_INACCURATE : RESULT_ASSISTED;
@@ -748,7 +760,7 @@ public final class GpsTracker {
             reply.putExtra(EXTRA_LAT, lastFix.getLatitude());
             reply.putExtra(EXTRA_LNG, lastFix.getLongitude());
             reply.putExtra(EXTRA_ACCURACY, lastFix.hasAccuracy() ? lastFix.getAccuracy() : Float.NaN);
-            reply.putExtra(EXTRA_ALTITUDE, lastFix.hasAltitude() ? lastFix.getAltitude() : Double.NaN);
+            reply.putExtra(EXTRA_ALTITUDE, altitudeOf(lastFix, lastFixFromSatellites));
             reply.putExtra(EXTRA_SPEED, lastFix.hasSpeed() ? lastFix.getSpeed() : Float.NaN);
             reply.putExtra(EXTRA_BEARING, lastFix.hasBearing() ? lastFix.getBearing() : Float.NaN);
         }

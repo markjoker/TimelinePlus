@@ -63,6 +63,7 @@ public final class GpsStatusContract {
     public static final String EXTRA_LNG = "lng";
     /** 以下浮点值为 NaN 表示该定位没有这一项。 */
     public static final String EXTRA_ACCURACY = "accuracy";
+    /** 海拔：只有卫星定位才有；优先平均海平面高度，否则 WGS-84 椭球高度。 */
     public static final String EXTRA_ALTITUDE = "altitude";
     public static final String EXTRA_SPEED = "speed";
     public static final String EXTRA_BEARING = "bearing";

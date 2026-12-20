@@ -92,7 +92,9 @@
     <string name="ov_altitude">海拔</string>
     <string name="ov_speed">速度</string>
     <string name="ov_bearing">方向</string>
-    <string name="ov_sats">最近一轮卫星（使用 / 可见）</string>
+    <string name="ov_sats">最近一轮卫星</string>
+    <string name="fmt_sats_visible">可见 %d 颗</string>
+    <string name="fmt_sats">使用 %1$d / 可见 %2$d</string>
     <string name="ov_fix_time">定位时间</string>
     <string name="ov_session_duration">运行时长</string>
     <string name="ov_cycles">定位轮数</string>
@@ -157,7 +159,7 @@
     <string name="set_timeout_title">单轮超时</string>
     <string name="set_timeout_summary">从打开 GPS 算起，超过这个时间仍没有合格定位就放弃本轮。室内搜不到卫星时能省电。0 表示不限。</string>
     <string name="set_moving_title">只在移动时定位</string>
-    <string name="set_moving_summary">两轮之间没有检测到走路、骑车、开车等显著移动时暂停 GPS，检测到移动后立即恢复。静止时最省电。</string>
+    <string name="set_moving_summary">连续两轮都没有检测到走路、骑车、开车等显著移动时暂停 GPS，检测到移动后立即恢复。静止时最省电。</string>
     <string name="set_moving_no_sensor">这台设备没有显著移动传感器，此项不生效。</string>
     <string name="set_heartbeat_title">静止时心跳间隔</string>
     <string name="set_heartbeat_summary">静止期间每隔这么久仍定位一次。0 表示关闭。</string>

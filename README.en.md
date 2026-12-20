@@ -198,7 +198,7 @@ out, then wait one interval, woken by `AlarmManager`.
 | Required accuracy | 40 m | End the round on a satellite fix at least this accurate; 0 ends on the first satellite fix |
 | Accuracy retry time | 15 s | After the first position (including the system-assisted one), how long to wait for an accurate satellite fix; 0 ends on the assisted position |
 | Round timeout | 60 s | Give up the round after this long; 0 = no limit |
-| Only when moving | on | Pause GPS when the significant motion sensor didn't fire since the last round; resume as soon as it does. Devices without the sensor keep tracking normally |
+| Only when moving | on | Pause GPS when the significant motion sensor didn't fire for two rounds in a row; resume as soon as it does (a single miss while walking slowly or waiting at a light doesn't interrupt tracking). Devices without the sensor keep tracking normally |
 | Heartbeat while still | 0 (off) | Take a fix this often anyway while still |
 
 There is also a shortcut to system location settings and "Reset to defaults".

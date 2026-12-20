@@ -96,7 +96,8 @@
     <string name="ov_altitude">Altitude</string>
     <string name="ov_speed">Speed</string>
     <string name="ov_bearing">Bearing</string>
-    <string name="ov_sats">Satellites, latest round (used / visible)</string>
+    <string name="ov_sats">Satellites, latest round</string>
+    <string name="fmt_sats_visible">%d visible</string>
     <string name="ov_fix_time">Fix time</string>
     <string name="ov_session_duration">Running for</string>
     <string name="ov_cycles">Rounds</string>
@@ -140,7 +141,7 @@
     <string name="fmt_speed">%.1f km/h</string>
     <string name="fmt_bearing">%.0f°</string>
     <string name="fmt_coordinate" translatable="false">%.6f</string>
-    <string name="fmt_sats" translatable="false">%1$d / %2$d</string>
+    <string name="fmt_sats">%1$d used / %2$d visible</string>
     <string name="fmt_results" translatable="false">%1$d / %2$d / %3$d / %4$d</string>
     <string name="fmt_gps_on">%1$s (%2$d%%)</string>
 
@@ -161,7 +162,7 @@
     <string name="set_timeout_title">Round timeout</string>
     <string name="set_timeout_summary">Give up the round if there is no good fix this long after GPS turns on. Saves battery indoors. 0 means no limit.</string>
     <string name="set_moving_title">Only when moving</string>
-    <string name="set_moving_summary">Pause GPS when no significant motion (walking, cycling, driving) was detected since the last round, and resume as soon as motion is detected. Saves the most battery while still.</string>
+    <string name="set_moving_summary">Pause GPS when no significant motion (walking, cycling, driving) was detected for two rounds in a row, and resume as soon as motion is detected. Saves the most battery while still.</string>
     <string name="set_moving_no_sensor">This device has no significant motion sensor, so this has no effect.</string>
     <string name="set_heartbeat_title">Heartbeat while still</string>
     <string name="set_heartbeat_summary">While still, take a fix anyway this often. 0 turns it off.</string>

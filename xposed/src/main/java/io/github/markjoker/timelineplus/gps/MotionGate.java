@@ -4,10 +4,14 @@ package io.github.markjoker.timelineplus.gps;
  * 「只在移动时定位」的判断（参考 GPSLogger 的 significant motion 逻辑重写）。
  *
  * 每轮开始前重新挂一次系统的显著移动传感器（一次性触发）。到下一轮时，
- * 如果这期间传感器没触发过，就认为静止，跳过 GPS；设置了心跳间隔时，
- * 静止期间每隔这么久仍定位一次。
+ * 如果这期间传感器没触发过，记一次「未检测到移动」。连续 {@link #MISSES_BEFORE_PAUSE} 次
+ * 才认为静止并跳过 GPS：慢走、路口等灯时传感器偶尔会漏掉一轮，不应该因此中断定位。
+ * 设置了心跳间隔时，静止期间每隔这么久仍定位一次。
  */
 final class MotionGate {
+    /** 连续几轮没检测到移动才暂停。 */
+    static final int MISSES_BEFORE_PAUSE = 2;
+
     enum Decision {
         /** 正常定位。 */
         RUN,
@@ -22,12 +26,14 @@ final class MotionGate {
 
     /**
      * @param motionSinceLastCycle 上一轮开始后传感器是否触发过（第一轮视为 true）
+     * @param consecutiveMisses    算上这一次，已经连续多少轮没检测到移动
      * @param lastCycleStart       上一轮开始时间（毫秒，单调时钟），还没有过时传 0
      */
     static Decision decide(boolean onlyWhenMoving, boolean sensorAvailable,
-                           boolean motionSinceLastCycle, long now, long lastCycleStart,
-                           int heartbeatMinutes) {
+                           boolean motionSinceLastCycle, int consecutiveMisses,
+                           long now, long lastCycleStart, int heartbeatMinutes) {
         if (!onlyWhenMoving || !sensorAvailable || motionSinceLastCycle) return Decision.RUN;
+        if (consecutiveMisses < MISSES_BEFORE_PAUSE) return Decision.RUN;
         if (heartbeatMinutes > 0 && now - lastCycleStart >= heartbeatMinutes * 60_000L) {
             return Decision.HEARTBEAT;
         }

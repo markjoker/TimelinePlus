@@ -115,6 +115,8 @@ public final class GpsTracker {
     private boolean exactAlarm;
 
     private boolean motionSinceLastCycle = true;
+    /** 连续多少轮没检测到移动；达到 MotionGate.MISSES_BEFORE_PAUSE 才暂停。 */
+    private int motionMisses;
     private long lastMotionAt;
 
     /** SharedPreferences 只弱引用监听器，必须由这里持有。 */
@@ -304,6 +306,7 @@ public final class GpsTracker {
             stopGps();
             disarmMotion();
             motionSinceLastCycle = true;
+            motionMisses = 0;
             resume();
         }
     }
@@ -326,6 +329,7 @@ public final class GpsTracker {
         distance.reset();
         lastCycleStart = 0;
         motionSinceLastCycle = true;
+        motionMisses = 0;
         module.log("gps tracking: started (enabled|interval|keepFix|accuracy|retry|timeout|onlyWhenMoving|heartbeat = %s)",
                 settings.signature());
         resume();
@@ -345,8 +349,9 @@ public final class GpsTracker {
 
     private void startCycle() {
         long now = now();
+        motionMisses = motionSinceLastCycle ? 0 : motionMisses + 1;
         MotionGate.Decision gate = MotionGate.decide(settings.onlyWhenMoving, motionSensor != null,
-                motionSinceLastCycle, now, lastCycleStart, settings.heartbeatMinutes);
+                motionSinceLastCycle, motionMisses, now, lastCycleStart, settings.heartbeatMinutes);
         if (gate == MotionGate.Decision.SKIP) {
             enterStill();
             return;
@@ -388,13 +393,14 @@ public final class GpsTracker {
     private void logCycle(String result, long onMs) {
         Location f = lastFix;
         boolean fixThisRound = f != null && lastFixAt >= cycleStart;
-        module.log("gps tracking: cycle %d %s, gps on %.1fs, ttff=%s, acc=%s, source=%s, sats=%d/%d%s; "
+        String sats = satsUsed > 0 ? satsUsed + "/" + satsInView : satsInView >= 0 ? String.valueOf(satsInView) : "-";
+        module.log("gps tracking: cycle %d %s, gps on %.1fs, ttff=%s, acc=%s, source=%s, sats=%s%s; "
                         + "total accepted=%d assisted=%d inaccurate=%d timeout=%d",
                 cycles, result, onMs / 1000.0,
                 firstSatFixAt > 0 ? String.format(java.util.Locale.US, "%.1fs", (firstSatFixAt - cycleStart) / 1000.0) : "-",
                 fixThisRound && f.hasAccuracy() ? String.format(java.util.Locale.US, "%.0fm", f.getAccuracy()) : "-",
                 fixThisRound ? (lastFixFromSatellites ? "gnss" : "assisted") : "-",
-                satsUsed, satsInView, heartbeat ? ", heartbeat" : "",
+                sats, heartbeat ? ", heartbeat" : "",
                 accepted, assisted, inaccurate, timeouts);
     }
 
@@ -436,8 +442,9 @@ public final class GpsTracker {
 
     /** 保持 GPS 开启时，静止检查到期：心跳到了就开一段，否则继续等移动。 */
     private void checkStillContinuous() {
-        MotionGate.Decision gate = MotionGate.decide(true, true, motionSinceLastCycle, now(),
-                lastCycleStart, settings.heartbeatMinutes);
+        motionMisses = motionSinceLastCycle ? 0 : motionMisses + 1;
+        MotionGate.Decision gate = MotionGate.decide(true, true, motionSinceLastCycle, motionMisses,
+                now(), lastCycleStart, settings.heartbeatMinutes);
         if (gate == MotionGate.Decision.SKIP) {
             enterStill();
         } else {
@@ -448,7 +455,7 @@ public final class GpsTracker {
 
     private void enterStill() {
         if (!STATE_STILL.equals(state)) {
-            module.log("gps tracking: no motion since last round, GPS paused");
+            module.log("gps tracking: no motion in the last %d rounds, GPS paused", motionMisses);
         }
         stopGps();
         heartbeat = false;
@@ -547,7 +554,8 @@ public final class GpsTracker {
                 }
                 break;
             case STATE_CONTINUOUS:
-                if (gatingActive() && !motionSinceLastCycle) {
+                motionMisses = motionSinceLastCycle ? 0 : motionMisses + 1;
+                if (gatingActive() && motionMisses >= MotionGate.MISSES_BEFORE_PAUSE) {
                     enterStill();
                 } else {
                     motionSinceLastCycle = false;
@@ -562,6 +570,7 @@ public final class GpsTracker {
 
     private void onMotion() {
         motionSinceLastCycle = true;
+        motionMisses = 0;
         lastMotionAt = now();
         if (!sessionActive || !STATE_STILL.equals(state)) return;
         module.log("gps tracking: motion detected, resume");

@@ -11,21 +11,31 @@ public class MotionGateTest {
 
     @Test
     public void runsWhenGatingOffOrSensorMissing() {
-        assertEquals(Decision.RUN, MotionGate.decide(false, true, false, 10 * MIN, 0, 0));
-        assertEquals(Decision.RUN, MotionGate.decide(true, false, false, 10 * MIN, 0, 0));
+        assertEquals(Decision.RUN, MotionGate.decide(false, true, false, 5, 10 * MIN, 0, 0));
+        assertEquals(Decision.RUN, MotionGate.decide(true, false, false, 5, 10 * MIN, 0, 0));
     }
 
     @Test
-    public void runsAfterMotionSkipsWithout() {
-        assertEquals(Decision.RUN, MotionGate.decide(true, true, true, 10 * MIN, 9 * MIN, 0));
-        assertEquals(Decision.SKIP, MotionGate.decide(true, true, false, 10 * MIN, 9 * MIN, 0));
+    public void runsAfterMotion() {
+        assertEquals(Decision.RUN, MotionGate.decide(true, true, true, 0, 10 * MIN, 9 * MIN, 0));
+    }
+
+    @Test
+    public void singleMissDoesNotPause() {
+        // 慢走、等灯时传感器漏掉一轮：继续定位
+        assertEquals(Decision.RUN, MotionGate.decide(true, true, false, 1, 10 * MIN, 9 * MIN, 0));
+        // 连续两轮没检测到移动才暂停
+        assertEquals(Decision.SKIP, MotionGate.decide(true, true, false, 2, 10 * MIN, 9 * MIN, 0));
+        assertEquals(Decision.SKIP, MotionGate.decide(true, true, false, 9, 10 * MIN, 9 * MIN, 0));
     }
 
     @Test
     public void heartbeatWhenStillLongEnough() {
         long last = 100 * MIN;
-        assertEquals(Decision.SKIP, MotionGate.decide(true, true, false, last + 29 * MIN, last, 30));
-        assertEquals(Decision.HEARTBEAT, MotionGate.decide(true, true, false, last + 30 * MIN, last, 30));
+        assertEquals(Decision.SKIP, MotionGate.decide(true, true, false, 3, last + 29 * MIN, last, 30));
+        assertEquals(Decision.HEARTBEAT, MotionGate.decide(true, true, false, 3, last + 30 * MIN, last, 30));
+        // 还没确认静止时不算心跳，照常定位
+        assertEquals(Decision.RUN, MotionGate.decide(true, true, false, 1, last + 30 * MIN, last, 30));
     }
 
     @Test

@@ -127,7 +127,14 @@ public class OverviewFragment extends TabFragment {
                 v.setText(none);
             }
         }
-        sats.setText(s.satsView >= 0 ? c.getString(R.string.fmt_sats, s.satsUsed, s.satsView) : none);
+        // 小米等系统不报告哪些卫星参与了定位（usedInFix 总是 0），这时只显示可见数
+        if (s.satsView < 0) {
+            sats.setText(none);
+        } else if (s.satsUsed > 0) {
+            sats.setText(c.getString(R.string.fmt_sats, s.satsUsed, s.satsView));
+        } else {
+            sats.setText(c.getString(R.string.fmt_sats_visible, s.satsView));
+        }
 
         long sessionMs = s.sinceNow(s.sessionMs);
         sessionDuration.setText(Formats.duration(c, sessionMs));

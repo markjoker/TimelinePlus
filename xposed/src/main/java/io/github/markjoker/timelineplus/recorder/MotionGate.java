@@ -1,4 +1,4 @@
-package io.github.markjoker.timelineplus.gps;
+package io.github.markjoker.timelineplus.recorder;
 
 /**
  * 「只在移动时定位」的判断（参考 GPSLogger 的 significant motion 逻辑重写）。

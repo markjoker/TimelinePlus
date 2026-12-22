@@ -1,4 +1,4 @@
-package io.github.markjoker.timelineplus.gps;
+package io.github.markjoker.timelineplus.recorder;
 
 import static org.junit.Assert.assertEquals;
 

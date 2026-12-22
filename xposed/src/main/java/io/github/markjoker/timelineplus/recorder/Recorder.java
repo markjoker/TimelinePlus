@@ -1,4 +1,4 @@
-package io.github.markjoker.timelineplus.gps;
+package io.github.markjoker.timelineplus.recorder;
 
 import android.annotation.SuppressLint;
 import android.app.AlarmManager;
@@ -20,58 +20,77 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
+import android.os.Looper;
 import android.os.SystemClock;
+import android.util.Log;
 
-import io.github.markjoker.timelineplus.MainHook;
-import io.github.markjoker.timelineplus.ModuleSettings;
+import androidx.core.content.ContextCompat;
+
+import java.util.Collections;
+import java.util.Locale;
+
+import io.github.markjoker.timelineplus.history.HistoryDb;
 import io.github.markjoker.timelineplus.track.TrackPoint;
 
-import static io.github.markjoker.timelineplus.gps.GpsStatusContract.*;
+import static io.github.markjoker.timelineplus.recorder.GpsStatusContract.*;
 
 /**
- * GPS 打点：在 Google Play 服务主进程里分轮请求 GPS（参考 GPSLogger 的调度方式重写）。
- *
- * GMS 融合定位的 FusionEngine 会被动接收系统里所有 GPS 定位（GpsPassive），
- * 再分发给时间轴用的 current_semantic_location 等客户端。时间轴自己发的是
- * BALANCED 请求，不开 GPS；国内 Google 网络定位又不可用，所以平时时间轴很少拿到
- * 精确定位。这里替它打开 GPS，效果等同于后台常开 GPSLogger。
+ * 轨迹记录引擎：分轮请求 GPS（参考 GPSLogger 的调度方式重写），把卫星定位存成轨迹点。
+ * 由 {@link RecorderService} 创建和停止，运行在应用自己的进程里，不依赖 Xposed。
  *
  * 只用 GPS_PROVIDER，不用融合定位和网络定位，避免 Wi-Fi BSSID 定位漂移到国外。
- * 请求以 GMS 的身份发出：GMS 有系统授予的精确和后台定位权限，在省电白名单里，
- * 也被系统服务绑定，进程优先级高于挂着前台服务的普通应用。模块 app 不需要任何权限和通知。
+ * 系统把 GPS 定位同时送给所有被动监听者，Google Play 服务的融合定位也在其中，
+ * 所以这里开 GPS，Google 时间轴也能拿到卫星定位，效果等同于后台常开 GPSLogger。
  *
  * 分轮：开 GPS → 精度达标、重试到期或单轮超时就关 GPS → 等间隔后开始下一轮，
  * 由 AlarmManager 唤醒。「保持 GPS 开启」时改为一直挂着请求。
  * 「只在移动时定位」时，两轮之间显著移动传感器没触发就暂停，触发后立即恢复。
  *
- * 达标的卫星定位经 {@link TrackFilter} 过滤后存成轨迹点，由 {@link HistoryUploader} 交给模块 app。
+ * 达标的卫星定位经 {@link TrackFilter} 过滤后直接写进 {@link HistoryDb}。
  *
- * 所有状态只在 worker 线程里读写。统计只在内存里，GMS 重启后清零。
+ * 所有状态只在 worker 线程里读写。统计只在内存里，服务重启后清零。日志写到 logcat（标签 TimelinePlus）。
  */
-public final class GpsTracker {
-    private static final long CONTEXT_POLL_MS = 1000;
-    private static final int CONTEXT_POLL_MAX = 120;
+public final class Recorder {
+    private static final String TAG = "TimelinePlus";
     /** 静止时多久重挂一次显著移动传感器。 */
     private static final long STILL_REARM_MS = 5 * 60_000L;
     /** 每轮开 GPS 时的请求间隔。 */
     private static final long CYCLE_MIN_TIME_MS = 1000;
 
-    /** 进程内唯一实例；静态持有，防止监听器被回收。持有的是 Application Context，不会泄漏 Activity。 */
-    @SuppressLint("StaticFieldLeak")
-    private static GpsTracker instance;
+    /** 会话状态变化（开始、暂停、恢复、停止）时在 worker 线程回调，服务用它刷新通知。 */
+    interface Listener {
+        void onStateChanged();
 
-    private final MainHook module;
+        /** 存下了新的轨迹点。 */
+        void onProgress();
+
+        /** 设置里关掉了记录，服务该停了。 */
+        void onDisabled();
+    }
+
+    /** 状态查询的回调，在主线程。status 的 extras 见 {@link GpsStatusContract}。 */
+    public interface StatusCallback {
+        void onStatus(Intent status);
+    }
+
+    /** 当前正在运行的实例（服务运行期间不为 null），设置页查询状态用。只在主线程读写。 */
+    @SuppressLint("StaticFieldLeak") // 持有的是 Service 的 Application Context
+    private static Recorder running;
+
+    private final Context app;
+    private final Listener listener;
     private final SharedPreferences prefs;
+    private final HandlerThread thread;
     private final Handler handler;
-    private boolean liveSettings;
+    private final Handler main = new Handler(Looper.getMainLooper());
 
-    private Context app;
     private LocationManager locationManager;
     private AlarmManager alarmManager;
     private SensorManager sensorManager;
     private Sensor motionSensor;
     private PendingIntent alarmIntent;
-    private int contextPolls;
+    private HistoryDb history;
+    private boolean shutDown;
 
     private GpsSettings settings = GpsSettings.defaults();
     private boolean sessionActive;
@@ -96,7 +115,6 @@ public final class GpsTracker {
     private int pointsRecorded;
     /** 轨迹点过滤；跨会话保留上一个记录点，改设置重启会话不会多记一个点。 */
     private final TrackFilter trackFilter = new TrackFilter();
-    private HistoryUploader history;
 
     // GPS 请求和当前一轮
     private boolean gpsOn;
@@ -120,7 +138,6 @@ public final class GpsTracker {
     private boolean gnssFirstFix;
 
     private long alarmAt;
-    private boolean exactAlarm;
 
     private boolean motionSinceLastCycle = true;
     /** 连续多少轮没检测到移动；达到 MotionGate.MISSES_BEFORE_PAUSE 才暂停。 */
@@ -149,12 +166,12 @@ public final class GpsTracker {
 
         @Override
         public void onProviderEnabled(String provider) {
-            module.log("gps tracking: provider %s enabled", provider);
+            log("provider %s enabled", provider);
         }
 
         @Override
         public void onProviderDisabled(String provider) {
-            module.log("gps tracking: provider %s disabled (location off?)", provider);
+            log("provider %s disabled (location off?)", provider);
         }
     };
 
@@ -180,7 +197,7 @@ public final class GpsTracker {
     private final TriggerEventListener motionListener = new TriggerEventListener() {
         @Override
         public void onTrigger(TriggerEvent event) {
-            post(GpsTracker.this::onMotion);
+            post(Recorder.this::onMotion);
         }
     };
 
@@ -191,131 +208,106 @@ public final class GpsTracker {
         }
     };
 
-    private final BroadcastReceiver queryReceiver = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            // 设置页正打开着：先把攒着的点交出去，概览和地图能马上看到
-            if (history != null) history.flush();
-            sendStatus();
-        }
-    };
-
-    private GpsTracker(MainHook module, SharedPreferences prefs, Handler handler) {
-        this.module = module;
-        this.prefs = prefs;
-        this.handler = handler;
+    Recorder(Context context, Listener listener) {
+        this.app = context.getApplicationContext();
+        this.listener = listener;
+        this.prefs = RecorderPrefs.get(app);
+        thread = new HandlerThread("TimelinePlus-Recorder");
+        thread.start();
+        handler = new Handler(thread.getLooper());
     }
 
-    /** 在 GMS 主进程调用一次。 */
-    public static synchronized void install(MainHook module) {
-        if (instance != null) return;
-        SharedPreferences prefs;
-        try {
-            prefs = module.getRemotePreferences(ModuleSettings.PREFS_NAME);
-        } catch (Throwable e) {
-            module.log("gps tracking: remote preferences unavailable: %s", e);
+    /** 主线程调用：开始按设置记录。 */
+    void start() {
+        running = this;
+        prefs.registerOnSharedPreferenceChangeListener(prefsListener);
+        post(this::init);
+    }
+
+    /** 主线程调用：停止记录并结束 worker 线程。 */
+    void shutdown() {
+        if (running == this) running = null;
+        prefs.unregisterOnSharedPreferenceChangeListener(prefsListener);
+        handler.post(() -> {
+            try {
+                stopSession();
+                if (alarmIntent != null) app.unregisterReceiver(alarmReceiver);
+            } catch (Throwable t) {
+                Log.w(TAG, "recorder shutdown", t);
+            }
+            shutDown = true;
+            thread.quitSafely();
+        });
+    }
+
+    /**
+     * 查询正在运行的记录服务的状态；服务没在运行时回调 null。只在主线程调用。
+     * 状态在 worker 线程生成，再回到主线程交给 callback。
+     */
+    public static void queryStatus(StatusCallback callback) {
+        Recorder r = running;
+        if (r == null) {
+            callback.onStatus(null);
             return;
         }
-        if (prefs == null) return;
-        HandlerThread thread = new HandlerThread("TimelinePlus-GPS");
-        thread.start();
-        GpsTracker tracker = new GpsTracker(module, prefs, new Handler(thread.getLooper()));
-        instance = tracker;
-        try {
-            prefs.registerOnSharedPreferenceChangeListener(tracker.prefsListener);
-            tracker.liveSettings = true;
-        } catch (Throwable e) {
-            module.log("gps tracking: settings listener unavailable, changes need a GMS restart: %s", e);
-        }
-        tracker.post(tracker::init);
+        r.post(() -> {
+            Intent status = r.buildStatus();
+            r.main.post(() -> callback.onStatus(status));
+        });
     }
 
     private void post(Runnable r) {
         handler.post(() -> {
+            if (shutDown) return;
             try {
                 r.run();
             } catch (Throwable t) {
-                // 不能让异常打崩 GMS
-                module.log("gps tracking: unexpected error: %s", t);
+                Log.w(TAG, "recorder: unexpected error", t);
             }
         });
     }
 
+    private static void log(String format, Object... args) {
+        Log.i(TAG, "recorder: " + String.format(Locale.US, format, args));
+    }
+
     // ---- 初始化 ----
 
-    /**
-     * hook 时 GMS 的 Application 可能还没创建，这里轮询等它就绪。
-     * 必须用 GMS 自己的 Context，定位请求才会按 GMS 的权限和身份发出。
-     */
     private void init() {
-        Context ctx = currentApplication();
-        if (ctx == null) {
-            if (++contextPolls <= CONTEXT_POLL_MAX) {
-                handler.postDelayed(() -> post(this::init), CONTEXT_POLL_MS);
-            } else {
-                module.log("gps tracking: GMS application not ready after %ds, give up",
-                        CONTEXT_POLL_MAX * CONTEXT_POLL_MS / 1000);
-            }
-            return;
-        }
-        app = ctx;
-        locationManager = (LocationManager) ctx.getSystemService(Context.LOCATION_SERVICE);
-        alarmManager = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
-        sensorManager = (SensorManager) ctx.getSystemService(Context.SENSOR_SERVICE);
+        locationManager = (LocationManager) app.getSystemService(Context.LOCATION_SERVICE);
+        alarmManager = (AlarmManager) app.getSystemService(Context.ALARM_SERVICE);
+        sensorManager = (SensorManager) app.getSystemService(Context.SENSOR_SERVICE);
         if (locationManager == null || alarmManager == null) {
-            module.log("gps tracking: LocationManager / AlarmManager unavailable");
+            log("LocationManager / AlarmManager unavailable");
             return;
         }
         motionSensor = sensorManager == null ? null
                 : sensorManager.getDefaultSensor(Sensor.TYPE_SIGNIFICANT_MOTION);
-        alarmIntent = PendingIntent.getBroadcast(ctx, 0,
-                new Intent(ACTION_ALARM).setPackage(ctx.getPackageName()),
+        alarmIntent = PendingIntent.getBroadcast(app, 0,
+                new Intent(ACTION_ALARM).setPackage(app.getPackageName()),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        exactAlarm = Build.VERSION.SDK_INT < Build.VERSION_CODES.S
-                || alarmManager.canScheduleExactAlarms();
-        history = new HistoryUploader(module, ctx);
-        // 闹钟只接受本应用发来的；状态查询要接受模块 app 发来的，所以导出
-        register(alarmReceiver, ACTION_ALARM, false);
-        register(queryReceiver, ACTION_QUERY, true);
-        module.log("gps tracking: ready (motion sensor=%b, exact alarm=%b, live settings=%b)",
-                motionSensor != null, exactAlarm, liveSettings);
+        history = HistoryDb.get(app);
+        ContextCompat.registerReceiver(app, alarmReceiver, new IntentFilter(ACTION_ALARM), null, handler,
+                ContextCompat.RECEIVER_NOT_EXPORTED);
+        log("ready (motion sensor=%b, exact alarm=%b)", motionSensor != null, canExactAlarm());
         apply();
-    }
-
-    private void register(BroadcastReceiver receiver, String action, boolean exported) {
-        IntentFilter filter = new IntentFilter(action);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            app.registerReceiver(receiver, filter, null, handler,
-                    exported ? Context.RECEIVER_EXPORTED : Context.RECEIVER_NOT_EXPORTED);
-        } else {
-            app.registerReceiver(receiver, filter, null, handler);
-        }
-    }
-
-    @SuppressLint("PrivateApi")
-    private static Context currentApplication() {
-        try {
-            return (Context) Class.forName("android.app.ActivityThread")
-                    .getMethod("currentApplication").invoke(null);
-        } catch (Throwable e) {
-            return null;
-        }
     }
 
     // ---- 会话：按设置启动、停止或重启 ----
 
     private void apply() {
-        if (app == null) return;
+        if (locationManager == null) return;
         GpsSettings s = GpsSettings.read(prefs);
         if (s.equals(settings) && sessionActive == s.enabled) return;
         settings = s;
         if (!s.enabled) {
             stopSession();
+            listener.onDisabled();
         } else if (!sessionActive) {
             startSession();
         } else {
             // 运行中改了参数：按新设置重新调度，统计保留
-            module.log("gps tracking: settings changed (%s)", s.signature());
+            log("settings changed (%s)", s.signature());
             cancelAlarm();
             stopGps();
             disarmMotion();
@@ -344,7 +336,7 @@ public final class GpsTracker {
         lastCycleStart = 0;
         motionSinceLastCycle = true;
         motionMisses = 0;
-        module.log("gps tracking: started (enabled|interval|keepFix|accuracy|retry|timeout|onlyWhenMoving|heartbeat|trackDistance = %s)",
+        log("started (enabled|interval|keepFix|accuracy|retry|timeout|onlyWhenMoving|heartbeat|trackDistance = %s)",
                 settings.signature());
         resume();
     }
@@ -354,11 +346,9 @@ public final class GpsTracker {
         sessionActive = false;
         cancelAlarm();
         stopGps();
-        if (history != null) history.flush();
         disarmMotion();
         setState(STATE_OFF);
-        module.log("gps tracking: stopped after %d cycle(s), %d fix(es), %d track point(s)",
-                cycles, fixes, pointsRecorded);
+        log("stopped after %d cycle(s), %d fix(es), %d track point(s)", cycles, fixes, pointsRecorded);
     }
 
     // ---- 分轮 ----
@@ -403,18 +393,18 @@ public final class GpsTracker {
     }
 
     /**
-     * 每轮一行，写进框架的模块日志（LSPosed：/data/adb/lspd/log/modules_*.log），事后可以对照检查。
+     * 每轮一行，写到 logcat（adb logcat -s TimelinePlus），事后可以对照检查。
      * 不记录坐标，只记录结果、用时、精度、定位来源和卫星数。
      */
     private void logCycle(String result, long onMs) {
         Location f = lastFix;
         boolean fixThisRound = f != null && lastFixAt >= cycleStart;
         String sats = satsUsed > 0 ? satsUsed + "/" + satsInView : satsInView >= 0 ? String.valueOf(satsInView) : "-";
-        module.log("gps tracking: cycle %d %s, gps on %.1fs, ttff=%s, acc=%s, source=%s, sats=%s%s; "
+        log("cycle %d %s, gps on %.1fs, ttff=%s, acc=%s, source=%s, sats=%s%s; "
                         + "total accepted=%d assisted=%d inaccurate=%d timeout=%d",
                 cycles, result, onMs / 1000.0,
-                firstSatFixAt > 0 ? String.format(java.util.Locale.US, "%.1fs", (firstSatFixAt - cycleStart) / 1000.0) : "-",
-                fixThisRound && f.hasAccuracy() ? String.format(java.util.Locale.US, "%.0fm", f.getAccuracy()) : "-",
+                firstSatFixAt > 0 ? String.format(Locale.US, "%.1fs", (firstSatFixAt - cycleStart) / 1000.0) : "-",
+                fixThisRound && f.hasAccuracy() ? String.format(Locale.US, "%.0fm", f.getAccuracy()) : "-",
                 fixThisRound ? (lastFixFromSatellites ? "gnss" : "assisted") : "-",
                 sats, heartbeat ? ", heartbeat" : "",
                 accepted, assisted, inaccurate, timeouts);
@@ -471,7 +461,7 @@ public final class GpsTracker {
 
     private void enterStill() {
         if (!STATE_STILL.equals(state)) {
-            module.log("gps tracking: no motion in the last %d rounds, GPS paused", motionMisses);
+            log("no motion in the last %d rounds, GPS paused", motionMisses);
         }
         stopGps();
         heartbeat = false;
@@ -565,7 +555,7 @@ public final class GpsTracker {
 
     /**
      * 卫星定位经过 {@link TrackFilter} 后存成轨迹点。时间用墙上时钟，和每日移动图、导出文件的时间一致。
-     * 坐标是 GMS 拿到的原始 WGS-84（地图进程里的 GCJ-02 偏移不影响这里）。
+     * 坐标是 GPS 给出的原始 WGS-84。
      */
     private void recordPoint(Location loc, boolean fromSatellites) {
         if (history == null) return;
@@ -581,17 +571,23 @@ public final class GpsTracker {
             int n = extras != null ? extras.getInt("satellites", 0) : 0;
             if (n > 0) sats = n;
         }
-        history.add(new TrackPoint(wall, loc.getLatitude(), loc.getLongitude(), acc,
+        TrackPoint p = new TrackPoint(wall, loc.getLatitude(), loc.getLongitude(), acc,
                 altitudeOf(loc, fromSatellites),
                 loc.hasSpeed() ? loc.getSpeed() : Float.NaN,
                 loc.hasBearing() ? loc.getBearing() : Float.NaN,
-                sats, TrackPoint.SOURCE_LOCAL));
-        pointsRecorded++;
+                sats, TrackPoint.SOURCE_LOCAL);
+        try {
+            history.insertPoints(Collections.singletonList(p));
+            pointsRecorded++;
+            listener.onProgress();
+        } catch (RuntimeException e) {
+            // 存储满了或数据库损坏：这个点丢掉，继续记录
+            Log.w(TAG, "recorder: save track point failed", e);
+        }
     }
 
     private void onAlarm() {
         handleAlarm();
-        if (history != null) history.flushIfDue();
     }
 
     private void handleAlarm() {
@@ -644,7 +640,7 @@ public final class GpsTracker {
             armMotion();
             return;
         }
-        module.log("gps tracking: motion detected, resume");
+        log("motion detected, resume");
         cancelAlarm();
         resume();
     }
@@ -652,8 +648,8 @@ public final class GpsTracker {
     // ---- GPS / 传感器 / 闹钟 ----
 
     /**
-     * 这段代码运行在 GMS 进程里，用的是 GMS 的权限（系统授予的精确和后台定位），
-     * lint 按模块 app 的 manifest 检查会误报缺少权限。
+     * {@link RecorderService} 只在有精确定位权限时创建 Recorder；运行中权限被收回时
+     * 系统抛 SecurityException，这一轮记为出错。
      */
     @SuppressLint("MissingPermission")
     private boolean startGps(long minTimeMs) {
@@ -662,13 +658,13 @@ public final class GpsTracker {
             locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER,
                     minTimeMs, 0f, locationListener, handler.getLooper());
         } catch (SecurityException | IllegalArgumentException e) {
-            module.log("gps tracking: request GPS failed: %s", e);
+            log("request GPS failed: %s", e);
             return false;
         }
         try {
             locationManager.registerGnssStatusCallback(gnssCallback, handler);
         } catch (SecurityException e) {
-            module.log("gps tracking: register GNSS status failed: %s", e);
+            log("register GNSS status failed: %s", e);
         }
         gpsOn = true;
         gpsOnSince = now();
@@ -684,7 +680,7 @@ public final class GpsTracker {
             locationManager.removeUpdates(locationListener);
             locationManager.unregisterGnssStatusCallback(gnssCallback);
         } catch (Throwable e) {
-            module.log("gps tracking: remove updates failed: %s", e);
+            log("remove updates failed: %s", e);
         }
         gpsOnTotal += now() - gpsOnSince;
         gpsOn = false;
@@ -704,7 +700,7 @@ public final class GpsTracker {
             motionArmedAt = now;
         } catch (Throwable e) {
             motionArmed = false;
-            module.log("gps tracking: arm motion sensor failed: %s", e);
+            log("arm motion sensor failed: %s", e);
         }
     }
 
@@ -718,22 +714,25 @@ public final class GpsTracker {
         }
     }
 
+    /** 精确闹钟要用户在系统设置里允许（Android 12+），随时可能被开关，每次都查。 */
+    private boolean canExactAlarm() {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms();
+    }
+
     /**
-     * GMS 在省电白名单里，allow-while-idle 闹钟在 Doze 中也不受频率限制。
-     * 不能用精确闹钟时退回非精确的，只是唤醒时间会有偏差。
+     * 能用精确闹钟时用精确的，否则退回非精确的。Doze 中非精确的 allow-while-idle 闹钟
+     * 大约 9 分钟才能响一次，所以设置页会提示允许精确闹钟、关闭电池优化。
      */
-    @SuppressLint("ScheduleExactAlarm") // 运行在 GMS 进程，已用 canScheduleExactAlarms 判断，失败时退回
     private void setAlarm(long elapsedAt) {
         alarmAt = elapsedAt;
-        try {
-            if (exactAlarm) {
+        if (canExactAlarm()) {
+            try {
                 alarmManager.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP,
                         elapsedAt, alarmIntent);
                 return;
+            } catch (SecurityException e) {
+                log("exact alarm not allowed, fall back: %s", e);
             }
-        } catch (SecurityException e) {
-            exactAlarm = false;
-            module.log("gps tracking: exact alarm not allowed, fall back: %s", e);
         }
         alarmManager.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, elapsedAt, alarmIntent);
     }
@@ -747,6 +746,7 @@ public final class GpsTracker {
         if (!s.equals(state)) {
             state = s;
             stateSince = now();
+            listener.onStateChanged();
         }
     }
 
@@ -754,15 +754,15 @@ public final class GpsTracker {
         return SystemClock.elapsedRealtime();
     }
 
-    // ---- 状态回复 ----
+    // ---- 状态 ----
 
-    private void sendStatus() {
+    /** 当前状态；只在 worker 线程调用（{@link Listener} 的回调里可以直接调）。 */
+    Intent buildStatus() {
         long now = now();
-        Intent reply = new Intent(ACTION_STATUS).setPackage(MODULE_PACKAGE);
+        Intent reply = new Intent(ACTION_STATUS);
         reply.putExtra(EXTRA_VERSION, VERSION);
-        // GMS 当前生效的设置；设置页拿它和自己保存的比对
+        // 当前生效的设置；设置页拿它和自己保存的比对
         reply.putExtra(EXTRA_SETTINGS, settings.signature());
-        reply.putExtra(EXTRA_LIVE_SETTINGS, liveSettings);
         reply.putExtra(EXTRA_STATE, state);
         reply.putExtra(EXTRA_STATE_AGE_MS, now - stateSince);
         reply.putExtra(EXTRA_HEARTBEAT, heartbeat);
@@ -794,20 +794,16 @@ public final class GpsTracker {
         reply.putExtra(EXTRA_SATS_USED, satsUsed);
         reply.putExtra(EXTRA_MOTION_SENSOR, motionSensor != null);
         reply.putExtra(EXTRA_MOTION_AGE_MS, lastMotionAt > 0 ? now - lastMotionAt : -1L);
-        reply.putExtra(EXTRA_EXACT_ALARM, exactAlarm);
+        reply.putExtra(EXTRA_EXACT_ALARM, alarmManager != null && canExactAlarm());
         boolean providerEnabled;
         try {
-            providerEnabled = locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER);
+            providerEnabled = locationManager != null
+                    && locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER);
         } catch (Throwable e) {
             providerEnabled = false;
         }
         reply.putExtra(EXTRA_PROVIDER_ENABLED, providerEnabled);
         reply.putExtra(EXTRA_POINTS_RECORDED, pointsRecorded);
-        reply.putExtra(EXTRA_HISTORY_PENDING, history != null ? history.pendingCount() : 0);
-        try {
-            app.sendBroadcast(reply);
-        } catch (Throwable e) {
-            module.log("gps tracking: send status failed: %s", e);
-        }
+        return reply;
     }
 }

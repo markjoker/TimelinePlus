@@ -1,4 +1,4 @@
-package io.github.markjoker.timelineplus.gps;
+package io.github.markjoker.timelineplus.recorder;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -6,7 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-import io.github.markjoker.timelineplus.gps.MotionGate.Decision;
+import io.github.markjoker.timelineplus.recorder.MotionGate.Decision;
 
 public class MotionGateTest {
     private static final long MIN = 60_000L;

@@ -1,19 +1,13 @@
-package io.github.markjoker.timelineplus.gps;
+package io.github.markjoker.timelineplus.recorder;
 
 /**
- * 设置页（模块 app 进程）和 GMS 进程之间的状态广播协议。
- *
- * 设置页发 {@link #ACTION_QUERY}（限定 GMS 包名），GMS 进程回 {@link #ACTION_STATUS}
- * （限定模块包名），状态放在 extras 里。只在页面打开时轮询，模块 app 不需要定位权限，
- * 坐标也只发给模块自己。
+ * 记录服务的状态：{@link Recorder#queryStatus} 把状态放进一个 Intent 的 extras 交给设置页。
+ * 只在进程内传递，不发广播。
  */
 public final class GpsStatusContract {
-    public static final String MODULE_PACKAGE = "io.github.markjoker.timelineplus";
-    public static final String GMS_PACKAGE = "com.google.android.gms";
 
-    public static final String ACTION_QUERY = "io.github.markjoker.timelineplus.action.GPS_STATUS_QUERY";
     public static final String ACTION_STATUS = "io.github.markjoker.timelineplus.action.GPS_STATUS";
-    /** GMS 进程内部的分轮闹钟，不导出。 */
+    /** 记录服务内部的分轮闹钟，不导出。 */
     static final String ACTION_ALARM = "io.github.markjoker.timelineplus.action.GPS_ALARM";
 
     /** 协议版本，字段有不兼容变化时加一。 */
@@ -34,10 +28,9 @@ public final class GpsStatusContract {
     public static final String RESULT_TIMEOUT = "timeout";
     public static final String RESULT_ERROR = "error";
 
-    // 时长都是"距回复时刻"的毫秒数，避免两个进程的时钟换算。-1 表示没有。
+    // 时长都是"距生成时刻"的毫秒数，设置页按收到的时刻折算。-1 表示没有。
     public static final String EXTRA_VERSION = "version";
     public static final String EXTRA_SETTINGS = "settings";
-    public static final String EXTRA_LIVE_SETTINGS = "live_settings";
     public static final String EXTRA_STATE = "state";
     public static final String EXTRA_STATE_AGE_MS = "state_age_ms";
     public static final String EXTRA_HEARTBEAT = "heartbeat";
@@ -76,8 +69,6 @@ public final class GpsStatusContract {
     public static final String EXTRA_PROVIDER_ENABLED = "provider_enabled";
     /** 本次运行存下的轨迹点数。 */
     public static final String EXTRA_POINTS_RECORDED = "points_recorded";
-    /** 还没交给模块 app 保存的轨迹点数。 */
-    public static final String EXTRA_HISTORY_PENDING = "history_pending";
 
     private GpsStatusContract() {
     }

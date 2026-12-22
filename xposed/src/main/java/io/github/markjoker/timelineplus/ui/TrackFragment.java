@@ -43,7 +43,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import io.github.markjoker.timelineplus.R;
-import io.github.markjoker.timelineplus.gps.GpsSettings;
+import io.github.markjoker.timelineplus.recorder.GpsSettings;
+import io.github.markjoker.timelineplus.recorder.RecorderControl;
 import io.github.markjoker.timelineplus.history.HistoryDb;
 import io.github.markjoker.timelineplus.track.DayTimeline;
 import io.github.markjoker.timelineplus.track.TrackPoint;
@@ -397,7 +398,7 @@ public class TrackFragment extends TabFragment {
             fitPending = false;
             return;
         }
-        // 这天没有轨迹：看最近一次定位。GMS 的状态可能还没到，到了再移（见 onGpsStatus）
+        // 这天没有轨迹：看最近一次定位。记录服务的状态可能还没到，到了再移（见 onGpsStatus）
         GpsStatus s = host().gpsStatus();
         if (s != null && s.hasFix) {
             map.center(s.lat, s.lng);
@@ -412,7 +413,7 @@ public class TrackFragment extends TabFragment {
     }
 
     private long gapMillis() {
-        return TrackSegments.gapMillis(GpsSettings.read(host().prefs()).intervalSeconds);
+        return TrackSegments.gapMillis(GpsSettings.read(host().recorderPrefs()).intervalSeconds);
     }
 
     private void changeDay(int delta) {
@@ -612,14 +613,13 @@ public class TrackFragment extends TabFragment {
         updateBanner();
     }
 
-    /** 模块没生效或 GPS 打点关着时，在地图上方提示不会记录新轨迹。 */
+    /** 轨迹记录关着或没有定位权限时，在地图上方提示不会记录新轨迹。 */
     private void updateBanner() {
-        SharedPreferences prefs = host().prefs();
         boolean wasVisible = banner.getVisibility() == View.VISIBLE;
-        if (prefs == null) {
-            showBanner(R.string.track_banner_inactive, R.string.track_banner_open_status, R.id.nav_status);
-        } else if (!GpsSettings.read(prefs).enabled) {
+        if (!GpsSettings.read(host().recorderPrefs()).enabled) {
             showBanner(R.string.track_banner_gps_off, R.string.track_banner_open_settings, R.id.nav_settings);
+        } else if (!RecorderControl.hasLocationPermission(requireContext())) {
+            showBanner(R.string.track_banner_no_permission, R.string.track_banner_open_settings, R.id.nav_settings);
         } else {
             banner.setVisibility(View.GONE);
         }
@@ -634,8 +634,8 @@ public class TrackFragment extends TabFragment {
     }
 
     /**
-     * 状态更新时：跨午夜跟到新的一天；GMS 记了新的轨迹点或隔一分钟重新读一次。
-     * GMS 收到状态查询时先把攒着的点交给数据库再回复，所以这时读得到。
+     * 状态更新时：跨午夜跟到新的一天；记录服务存了新的轨迹点或隔一分钟重新读一次。
+     * 记录服务存点时直接写数据库，所以这时读得到。
      */
     @Override
     void onGpsStatus() {

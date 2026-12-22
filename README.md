@@ -7,7 +7,7 @@
 - **开启时间轴**：在 Google Play 服务、Google 服务框架和 Google 地图里把运营商报告为美国，GMS 才允许开启位置记录和时间轴。
 - **修正地图偏移**：在中国大陆把地图里的定位和时间轴地点转换成国内底图使用的 GCJ-02 坐标，港澳台不转换。
 - **显示时间轴入口**（可选）：服务器隐藏「您的时间轴」入口时，强制在地图头像菜单里显示。
-- **GPS 打点**（可选）：在 Google Play 服务里分轮请求 GPS，让时间轴拿到卫星定位，路线记录更完整，效果相当于后台常开 GPSLogger。
+- **GPS 打点和轨迹记录**（可选）：模块应用自己在前台服务里分轮请求 GPS，记录移动轨迹；时间轴也会收到这些卫星定位，路线记录更完整，效果相当于后台常开 GPSLogger。这部分不依赖 Xposed。
 
 ## 免责声明
 
@@ -123,12 +123,13 @@ git diff xposed/src/main/resources/region_boundaries.txt   # 提交前检查边�
 
 **问题**：时间轴在 Google Play 服务（GMS）里发的定位请求是低功耗的 `BALANCED`，GMS 不会为它打开 GPS；国内 Google 网络定位又不可用。所以不开地图导航时，时间轴很少拿到精确定位，通勤路线断断续续。
 
-**做法**：GMS 融合定位会被动接收系统里所有 GPS 定位，再交给时间轴的客户端 `current_semantic_location`。模块在 GMS 主进程里**分轮**请求 `GPS_PROVIDER`：开 GPS → 拿到精度达标的卫星定位、精度重试到期或单轮超时就关 GPS → 等一个间隔后开始下一轮，由 `AlarmManager` 唤醒。
+**做法**：模块应用在自己的前台服务（`RecorderService`，类型 `location`）里**分轮**请求 `GPS_PROVIDER`：开 GPS → 拿到精度达标的卫星定位、精度重试到期或单轮超时就关 GPS → 等一个间隔后开始下一轮，由 `AlarmManager` 唤醒。系统把 GPS 定位同时送给所有被动监听者，GMS 融合定位也在其中，再交给时间轴的客户端 `current_semantic_location`，所以时间轴也能拿到这些卫星定位。
 
 - **只用 GPS**，不用融合定位、Wi-Fi 和基站定位。
-- 请求以 GMS 的身份发出。GMS 有系统授予的精确和后台定位权限，在省电白名单里，也被系统服务绑定，进程优先级高于挂着前台服务的普通应用，所以不需要常驻通知保活，模块 app 也不需要任何权限。GMS 被杀后系统会马上拉起，模块随之继续打点。
-- 只在主用户的 `com.google.android.gms` 主进程里运行，小米双开空间的 GMS 不会再开一路。
-- 关闭时不请求定位。设置改动即时生效。第一次安装或升级模块后，需要重启手机或强行停止 Google Play 服务。
+- 记录期间有一条常驻通知，显示当前状态和本次记录的距离。
+- 打开「GPS 打点」时申请精确定位权限（必需），随后建议允许通知和「始终允许」定位。「设置 → 后台运行」逐项显示定位权限、通知、闹钟和提醒、电池优化是否满足，点按可以去系统设置里修改。小米等手机还要手动允许「自启动」、省电策略选「无限制」。
+- 被系统停掉后按 `START_STICKY` 重启；开机和应用升级后自动恢复（需要「始终允许」定位和自启动）。打开应用时如果服务没在运行，也会自动启动。
+- 关闭时不请求定位。设置改动即时生效，不需要重启 Google Play 服务。设置存在应用自己的 SharedPreferences 里；从旧版本升级时，原来存在框架里的设置会在第一次打开设置页时自动搬过来。
 
 **选项**（「设置」Tab）：
 
@@ -154,13 +155,13 @@ git diff xposed/src/main/resources/region_boundaries.txt   # 提交前检查边�
 - 移动距离不小于「记录距离」和本点精度中的较大值时记。户外精度 3–5 米时按设置值生效；室内精度 30 米时要走出 30 米才算移动，静止时的漂移不会记成路线。
 - 没有移动，但离上一个点已超过 10 分钟时也记一个，用来标出停留了多久。默认设置下静止时会暂停 GPS，要持续标出停留需要打开「静止时心跳间隔」。
 
-每个点存时间、WGS-84 坐标、精度、海拔、速度、方向和卫星数，存在模块自己的数据库（`history.db`）里，**永久保留**。GMS 进程攒满 50 个点或每隔 5 分钟交给模块 app 一次，打开设置页时立即交；交不上时在 GMS 进程里排队，最多 2 万个点。GMS 进程被杀时，还没交出的点（最多约 5 分钟）会丢失。模块 app 用一个只接受 Google Play 服务写入、不提供读取的 ContentProvider 接收数据。
+每个点存时间、WGS-84 坐标、精度、海拔、速度、方向和卫星数，由记录服务直接写进应用自己的数据库（`history.db`），**永久保留**。
 
 **导出和导入**（「设置 → 轨迹记录」）：
 
 - 导出为 GPX 1.1，可以选全部或日期范围，可以压缩成 zip。每天一个 `<trk>`；两点间隔超过 6 分钟（定位间隔很长时取间隔的 2.5 倍）另起一个 `<trkseg>`。坐标是原始 WGS-84；精度、速度、方向放在 `<extensions>` 里（命名空间 `https://github.com/markjoker/TimelinePlus/gpx/1`），其他软件会忽略。
 - 导入 GPX 1.0 / 1.1，或装着 GPX 的 zip，能读本模块、GPSLogger、OsmAnd、Garmin 等导出的文件。只读 `<trkpt>`；没有时间或坐标无效的点跳过；已有相同时间（精确到毫秒）的点只保留一个，所以重复导入同一个文件不会多出数据。
-- 文件通过系统文件选择器读写，模块 app 不需要存储权限。
+- 文件通过系统文件选择器读写，应用不需要存储权限。
 
 **每日移动图**：「轨迹 → 移动图」按 15 分钟一格画出当天移动了多少米（柱子）和累计距离（曲线），旁边显示当天的轨迹点数。按住或拖动查看某一格，左右箭头或快速左右滑动切换日期。
 
@@ -168,7 +169,7 @@ git diff xposed/src/main/resources/region_boundaries.txt   # 提交前检查边�
 - 升级前的版本按 15 分钟一格只存距离、不存坐标。某一天没有轨迹点时，图上显示这些旧数据。
 - 「设置 → 其他 → 清除轨迹和移动历史」删除全部轨迹点和旧数据。确认框会说明要删除的点数，确认按钮倒数 3 秒后才能点。
 
-**轨迹页**（「轨迹 → 时间轴」）：参考 Google 地图的时间轴，上面是地图，下面是可以上下拖动的面板。面板收起时只显示日期和当天汇总（移动距离、移动时长、停留几处），拉开后按时间列出停留和路程，点一项在地图上突出显示它，再点一次回到全天。点日期可以选任意一天。模块没生效或 GPS 打点关着时，地图上方会提示不会记录新轨迹。
+**轨迹页**（「轨迹 → 时间轴」）：参考 Google 地图的时间轴，上面是地图，下面是可以上下拖动的面板。面板收起时只显示日期和当天汇总（移动距离、移动时长、停留几处），拉开后按时间列出停留和路程，点一项在地图上突出显示它，再点一次回到全天。点日期可以选任意一天。GPS 打点关着或没有定位权限时，地图上方会提示不会记录新轨迹。
 
 - **停留**：从某个点开始，之后的点都在 100 米以内且持续至少 5 分钟。静止时 GPS 会暂停、中间没有点，这段空白前后两点离得近也算停留。两次停留之间只走了不到 200 米时合成一次。暂时没有地点名称：查地名要把坐标发给高德的逆地理编码服务。
 - **路程**：停留之间的点按速度分类：步行（< 8 km/h）、跑步（8–12 km/h）、骑行（12–25 km/h）、乘车（≥ 25 km/h，或一段里较快的 15% 超过 32 km/h）。不到 3 分钟的小段（等红灯、堵车）并进相邻的长段。只看速度分不清快跑和慢骑、堵车和骑行，这是没有活动识别时的近似。
@@ -178,13 +179,15 @@ git diff xposed/src/main/resources/region_boundaries.txt   # 提交前检查边�
 
 **最小间隔为什么是 15 秒**：不是系统限制，系统允许每秒一次。时间轴在 GMS 里的客户端设置了 `minUpdateInterval=15s`，更密的定位它不会多收。
 
-**确认是否生效**：「状态」Tab 显示运行状态、最近一次定位、卫星数、各结果的轮数和 GPS 开启时长占比，数据来自 GMS 进程，只保存在内存里。模块日志每轮一行（不记录坐标）：
+**时间轴里的路线为什么还是不够细**：GMS 在本机算路线时会删掉一部分点，存进时间轴数据库的点每分钟最多一个，相邻两点一般相距 200 米以上，弯道会被截直。这是时间轴本身的处理，要看精细轨迹请用本应用的「轨迹」页或导出 GPX。
+
+**确认是否生效**：「状态」Tab 显示运行状态、最近一次定位、卫星数、各结果的轮数和 GPS 开启时长占比，统计只保存在内存里，记录服务重启后清零。记录服务的日志写到 logcat，每轮一行（不记录坐标），不需要 root：
 
 ```bash
-adb shell su -c 'grep -a "gps tracking" $(ls -t /data/adb/lspd/log/modules_*.log | head -1) | tail -20'
+adb logcat -s TimelinePlus
 ```
 
-`adb shell dumpsys activity service com.google.android.gms/com.google.android.location.internal.GoogleLocationManagerService` 里，`current_semantic_location` 的 `deliveries` 计数应持续增加。
+`adb shell dumpsys activity service com.google.android.gms/com.google.android.location.internal.GoogleLocationManagerService` 里，`current_semantic_location` 收到的定位（`delivered locations`）应在移动时持续增加。
 
 ## 构建
 
@@ -227,23 +230,23 @@ Java 代码在 `xposed/src/main/java/io/github/markjoker/timelineplus/` 下按�
 
 | 包 | 内容 |
 | :--- | :--- |
-| 根包 | `MainHook`（入口，按包名和进程分发）、`ModuleSettings`（设置键名，设置页和 hook 共用） |
+| 根包 | `MainHook`（入口，按包名和进程分发）、`ModuleSettings`（地图相关设置的键名，设置页和 hook 共用） |
 | `telephony` | 运营商伪装：`CarrierSpoofHook`、`CarrierProfile` |
 | `coord` | GCJ-02 偏移：`Gcj02Hook`、`Gcj02`、`ExcludedRegions`、`ShiftMemo` |
 | `timelineentry` | 时间轴入口和签名匹配：`TimelineEntryHook`、`TimelineEntryTarget`、`SignatureTable`、`SignatureMatch`、`MapsInspector` |
-| `gps` | GPS 打点：`GpsTracker`（GMS 进程）、`GpsSettings`、`FixPolicy`、`MotionGate`、`DistanceMeter`、`TrackFilter`（轨迹点过滤）、`HistoryUploader`、`GpsTrackingPolicy`、`GpsStatusContract` |
-| `history` | 移动历史：`HistoryProvider`（接收 GMS 交来的轨迹点）、`HistoryDb`、`HistoryContract` |
+| `recorder` | 轨迹记录（不依赖 Xposed）：`RecorderService`（前台服务和通知）、`Recorder`（分轮调度）、`RecorderControl`（启动服务、检查权限）、`RecorderBootReceiver`、`RecorderPrefs`、`GpsSettings`、`FixPolicy`、`MotionGate`、`DistanceMeter`、`TrackFilter`（轨迹点过滤）、`GpsTrackingPolicy`、`GpsStatusContract` |
+| `history` | 移动历史：`HistoryDb`、`HistoryContract` |
 | `track` | 轨迹（纯 Java）：`TrackPoint`、`TrackSegments`（分段和距离规则）、`DayTimeline`（停留和路程）、`GpxWriter`、`GpxReader`、`TrackFiles`（GPX / zip）、`Geo` |
 | `ui` | 设置页：`MainActivity` 和四个 Tab 的 Fragment（`TrackFragment`、`OverviewFragment`、`GpsSettingsFragment`、`MoreFragment`）、高德地图 `TrackMap`、每日移动图 `DailyMovementChart`、`ModuleApp`、`GpsStatusClient`、`LauncherIcon` 等 |
 
 ## 故障排查
 
-模块日志不进 logcat，由框架写入 `/data/adb/lspd/log/modules_*.log`（需要 root），也可以在 LSPosed 管理器的日志页查看。
+hook 的日志不进 logcat，由框架写入 `/data/adb/lspd/log/modules_*.log`（需要 root），也可以在 LSPosed 管理器的日志页查看。轨迹记录的日志在 logcat 里（`adb logcat -s TimelinePlus`）。
 
 1. 确认模块已启用，作用域包含上面三个 Google 应用，并且启用后重启过。
 2. 每个进程会输出 `package ready: ...` 和 `carrier spoof: N method(s) return 310030 / us`。没有这些日志说明模块没加载。
 3. 地图主进程里，强制入口打开时输出 `force timeline entry: installed N getter hook(s) for ...`，关闭时输出 `force timeline entry: disabled, skip`；出现 `no matching signature` 时按上文提取签名。
-4. GMS 主进程启动时输出 `gps tracking: ready (...)`，GPS 打点打开时再输出 `gps tracking: started (...)` 和每轮一行 `cycle N ...`。「状态」显示「Google Play 服务还没加载新版模块」时，重启手机即可。
+4. 记录服务启动时在 logcat 输出 `recorder: ready (...)` 和 `recorder: started (...)`，之后每轮一行 `recorder: cycle N ...`。「状态」显示「记录服务没有运行」时，到「设置 → 后台运行」检查权限，小米手机还要允许自启动。
 
 ## 联系作者
 

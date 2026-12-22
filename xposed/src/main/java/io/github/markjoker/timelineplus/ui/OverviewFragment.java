@@ -23,7 +23,7 @@ import io.github.markjoker.timelineplus.R;
 
 /**
  * 状态：模块是否生效，以及参考 GPSLogger 主页面的 GPS 打点运行状态、最近一次定位、本次运行统计和运行环境。
- * 只显示，开关都在「设置」。GPS 数据来自 GMS 进程（见 {@link GpsStatusClient}），页面可见时每 2 秒刷新。
+ * 只显示，开关都在「设置」。GPS 数据来自记录服务（见 {@link GpsStatusClient}），页面可见时每 2 秒刷新。
  */
 public class OverviewFragment extends TabFragment {
     private static final String TAG = "TimelinePlus";
@@ -35,7 +35,7 @@ public class OverviewFragment extends TabFragment {
 
     private TextView lat, lng, accuracy, altitude, speed, bearing, sats, fixTime, fixSource;
     private TextView sessionDuration, cycles, results, distance, gpsOn, ttff, next, lastResult;
-    private TextView motion, motionLast, alarm, provider, settingsSync;
+    private TextView motion, motionLast, alarm, provider;
 
     // 模块状态
     private MaterialCardView statusCard;
@@ -87,7 +87,6 @@ public class OverviewFragment extends TabFragment {
         alarm = tile(env, R.string.ov_alarm);
         motion = tile(env, R.string.ov_motion);
         motionLast = tile(env, R.string.ov_motion_last);
-        settingsSync = tile(env, R.string.ov_settings_sync);
 
         super.onViewCreated(view, savedInstanceState);
     }
@@ -157,7 +156,7 @@ public class OverviewFragment extends TabFragment {
         if (s == null) {
             for (TextView v : new TextView[]{lat, lng, accuracy, altitude, speed, bearing, sats, fixTime,
                     fixSource, sessionDuration, cycles, results, distance, gpsOn, ttff, next, lastResult,
-                    motion, motionLast, alarm, provider, settingsSync}) {
+                    motion, motionLast, alarm, provider}) {
                 v.setText(none);
             }
             return;
@@ -205,7 +204,6 @@ public class OverviewFragment extends TabFragment {
         alarm.setText(s.exactAlarm ? R.string.value_exact : R.string.value_inexact);
         motion.setText(s.motionSensor ? R.string.value_available : R.string.value_unavailable);
         motionLast.setText(Formats.ago(c, s.sinceNow(s.motionAgeMs)));
-        settingsSync.setText(s.liveSettings ? R.string.value_live : R.string.value_restart_needed);
     }
 
     /** 状态卡片的容器色：运行中 primaryContainer，正常 secondaryContainer，警告/错误 errorContainer。 */

@@ -1,4 +1,4 @@
-package io.github.markjoker.timelineplus.gps;
+package io.github.markjoker.timelineplus.recorder;
 
 import io.github.markjoker.timelineplus.track.Geo;
 

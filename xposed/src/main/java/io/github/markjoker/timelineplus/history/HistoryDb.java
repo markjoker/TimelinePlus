@@ -1,6 +1,5 @@
 package io.github.markjoker.timelineplus.history;
 
-import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
 import android.database.DatabaseUtils;
@@ -81,53 +80,6 @@ public final class HistoryDb extends SQLiteOpenHelper {
 
     // ---- 旧格子 ----
 
-    /**
-     * 累加写入：同一格已存在时把距离、时长和次数加上去。顺带清理超过保留期的旧数据。
-     * 只有升级前、还没重启的 GMS 进程会调用。返回处理的行数。
-     * 不用 SQLite 的 UPSERT 语法：Android 11 以前的系统自带的 SQLite 不支持。
-     */
-    public int addAll(List<ContentValues> rows) {
-        SQLiteDatabase db = getWritableDatabase();
-        int n = 0;
-        db.beginTransaction();
-        try (SQLiteStatement add = db.compileStatement("UPDATE " + TABLE + " SET "
-                + COL_DISTANCE + " = " + COL_DISTANCE + " + ?, "
-                + COL_GPS_ON + " = " + COL_GPS_ON + " + ?, "
-                + COL_FIXES + " = " + COL_FIXES + " + ? WHERE " + COL_START + " = ?")) {
-            for (ContentValues v : rows) {
-                Long start = v.getAsLong(COL_START);
-                if (start == null) continue;
-                long distance = longOr(v, COL_DISTANCE);
-                long gpsOn = longOr(v, COL_GPS_ON);
-                long fixes = longOr(v, COL_FIXES);
-                add.bindLong(1, distance);
-                add.bindLong(2, gpsOn);
-                add.bindLong(3, fixes);
-                add.bindLong(4, start);
-                if (add.executeUpdateDelete() == 0) {
-                    ContentValues row = new ContentValues();
-                    row.put(COL_START, start);
-                    row.put(COL_DISTANCE, distance);
-                    row.put(COL_GPS_ON, gpsOn);
-                    row.put(COL_FIXES, fixes);
-                    db.insert(TABLE, null, row);
-                }
-                n++;
-            }
-            long cutoff = System.currentTimeMillis() / 1000 - RETENTION_DAYS * 86400L;
-            db.delete(TABLE, COL_START + " < ?", new String[]{String.valueOf(cutoff)});
-            db.setTransactionSuccessful();
-        } finally {
-            db.endTransaction();
-        }
-        return n;
-    }
-
-    private static long longOr(ContentValues v, String key) {
-        Long x = v.getAsLong(key);
-        return x == null ? 0 : Math.max(0, x);
-    }
-
     /** [fromSeconds, toSeconds) 之间的旧格子，按时间排序。 */
     public List<Row> range(long fromSeconds, long toSeconds) {
         List<Row> out = new ArrayList<>();
@@ -162,22 +114,6 @@ public final class HistoryDb extends SQLiteOpenHelper {
 
     // ---- 轨迹点 ----
 
-    /** GMS 交来的点（ContentValues 的键就是列名），已存在的时间跳过。返回新增的点数。 */
-    public int addPointValues(List<ContentValues> rows) {
-        List<TrackPoint> points = new ArrayList<>(rows.size());
-        for (ContentValues v : rows) {
-            Long t = v.getAsLong(COL_TIME);
-            Double lat = v.getAsDouble(COL_LAT);
-            Double lng = v.getAsDouble(COL_LNG);
-            if (t == null || lat == null || lng == null || !TrackPoint.validCoordinate(lat, lng)) continue;
-            Integer sats = v.getAsInteger(COL_SATELLITES);
-            points.add(new TrackPoint(t, lat, lng, floatOr(v, COL_ACCURACY), doubleOr(v, COL_ALTITUDE),
-                    floatOr(v, COL_SPEED), floatOr(v, COL_BEARING), sats == null ? -1 : sats,
-                    TrackPoint.SOURCE_LOCAL));
-        }
-        return insertPoints(points);
-    }
-
     /** 批量写入，已存在的时间跳过（INSERT OR IGNORE）。返回新增的点数。 */
     public int insertPoints(List<TrackPoint> points) {
         if (points.isEmpty()) return 0;
@@ -208,16 +144,6 @@ public final class HistoryDb extends SQLiteOpenHelper {
 
     private static void bindOptional(SQLiteStatement st, int index, double v) {
         if (!Double.isNaN(v)) st.bindDouble(index, v);
-    }
-
-    private static float floatOr(ContentValues v, String key) {
-        Float x = v.getAsFloat(key);
-        return x == null ? Float.NaN : x;
-    }
-
-    private static double doubleOr(ContentValues v, String key) {
-        Double x = v.getAsDouble(key);
-        return x == null ? Double.NaN : x;
     }
 
     /** [fromMillis, toMillis) 之间的点，按时间排序。一天最多几千个点，直接放进列表。 */

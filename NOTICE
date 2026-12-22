@@ -40,6 +40,10 @@ This project bundles third-party material under the following licenses.
    ic_row_launcher (apps), ic_section_daily (route), ic_section_fix
    (location_on), ic_section_session (timer) and ic_section_env (memory) are
    Material Symbols (Outlined, weight 400) by Google, same source and license.
+   ic_row_notifications (notifications), ic_row_alarm (alarm), ic_row_battery
+   (battery_android_full), ic_row_autostart (rocket_launch) and the
+   notification icon ic_stat_recording (timeline) are Material Symbols
+   (Outlined, weight 400) by Google, same source and license.
    The launcher icon (ic_launcher_foreground, ic_launcher_monochrome) is
    derived from the Material Symbols "timeline" icon, recolored with the Google
    brand colors and repositioned for an adaptive icon; same source and license.

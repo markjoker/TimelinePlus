@@ -59,14 +59,11 @@
 
     <!-- Settings: GPS for Timeline switch -->
     <string name="settings_gps_tracking_title">GPS for Timeline</string>
-    <string name="settings_gps_tracking_summary">Requests GPS in rounds inside Google Play services, so Timeline gets satellite positions and records fuller routes. GPS only, no Wi-Fi or cell positioning. Uses more battery. Replaces running GPSLogger in the background.</string>
-    <string name="settings_gps_saved">Saved. Google Play services applies it right away.</string>
+    <string name="settings_gps_tracking_summary">Requests GPS in rounds in Timeline Plus\'s own foreground service and records your movement. Google Timeline also receives these satellite fixes, so its routes are fuller. GPS only, no Wi-Fi or cell positioning. Uses more battery and shows an ongoing notification while recording.</string>
+    <string name="settings_gps_saved">Saved. Applies right away.</string>
 
-    <string name="gps_status_connecting">Connecting to Google Play services…</string>
-    <string name="gps_status_not_loaded">Google Play services hasn\'t loaded the new module yet. Reboot to apply.</string>
-    <string name="gps_status_module_inactive">Module not active, GPS for Timeline is unavailable.</string>
+    <string name="gps_status_connecting">Starting the recording service…</string>
     <string name="gps_status_disabled">Off</string>
-    <string name="gps_status_out_of_sync">Settings haven\'t reached Google Play services yet. Force-stop it or reboot to apply.</string>
     <string name="gps_status_provider_off">System location is off, GPS can\'t work.</string>
     <string name="gps_status_searching">Searching for satellites · %s so far</string>
     <string name="gps_status_improving">Accuracy %1$s not good enough, still trying · %2$s so far</string>
@@ -108,8 +105,7 @@
     <string name="ov_motion_last">Last motion</string>
     <string name="ov_alarm">Wake-up alarm</string>
     <string name="ov_provider">System GPS</string>
-    <string name="ov_settings_sync">Settings sync</string>
-    <string name="ov_note">Coordinates are WGS-84 and only shown on this device. Statistics live in memory and reset when Google Play services restarts.</string>
+    <string name="ov_note">Coordinates are WGS-84 and only shown on this device. Statistics live in memory and reset when the recording service restarts.</string>
     <string name="result_none">—</string>
     <string name="result_accepted">Satellite fix</string>
     <string name="result_assisted">System-assisted position</string>
@@ -123,8 +119,6 @@
     <string name="value_unavailable">Unavailable</string>
     <string name="value_exact">Exact</string>
     <string name="value_inexact">Inexact (wake-up time may drift)</string>
-    <string name="value_live">Applies immediately</string>
-    <string name="value_restart_needed">Restart Google Play services</string>
     <string name="value_now">just now</string>
 
     <string name="fmt_seconds">%d s</string>
@@ -142,8 +136,7 @@
     <string name="fmt_results" translatable="false">%1$d / %2$d / %3$d / %4$d</string>
     <string name="fmt_gps_on">%1$s (%2$d%%)</string>
 
-    <string name="set_hint">The GPS options are based on GPSLogger\'s general and performance options, keeping only what matters for Timeline. Google Play services applies changes right away.</string>
-    <string name="set_hint_inactive">Module not active, settings can\'t be changed.</string>
+    <string name="set_hint">The GPS options are based on GPSLogger\'s general and performance options. Track recording doesn\'t need the module, and changes apply right away.</string>
     <string name="set_section_location">Location</string>
     <string name="set_section_accuracy">Accuracy and timeouts</string>
     <string name="set_section_motion">Motion detection</string>
@@ -243,9 +236,7 @@
     <string name="nav_status">Status</string>
     <string name="track_tab_map">Timeline</string>
     <string name="track_tab_chart">Movement</string>
-    <string name="track_banner_inactive">Module not active. No new tracks are recorded.</string>
     <string name="track_banner_gps_off">GPS for Timeline is off. No new tracks are recorded.</string>
-    <string name="track_banner_open_status">Details</string>
     <string name="track_banner_open_settings">Turn on</string>
     <string name="map_privacy_title">Show tracks on AMap</string>
     <string name="map_privacy_message">The Tracks tab uses the AMap (Gaode) SDK for the base map. To load the map, the SDK goes online to fetch map data and collects device and network information as described in its privacy policy.\n\nYour track points are drawn on this device only. The module doesn\'t send them to AMap or any other server.</string>
@@ -273,4 +264,41 @@
     <string name="timeline_range">%1$s – %2$s</string>
     <string name="timeline_detail">%1$s · %2$s</string>
     <string name="timeline_unknown_detail">%1$s in a straight line · %2$s</string>
+    <!-- 轨迹记录服务和后台运行权限 -->
+    <string name="gps_status_no_permission">No precise location permission, can\'t record. Allow it under Settings → Background.</string>
+    <string name="gps_status_not_running">The recording service isn\'t running. The system may have stopped it; reopening this app restores it.</string>
+    <string name="gps_status_applying">Applying new settings…</string>
+    <string name="settings_force_timeline_entry_inactive">Enable the module in LSPosed / Vector first.</string>
+    <string name="settings_gps_started">Recording started.</string>
+    <string name="settings_gps_stopped">Recording stopped.</string>
+    <string name="set_section_permissions">Background</string>
+    <string name="perm_location_title">Location permission</string>
+    <string name="perm_location_missing">Not allowed, can\'t record. Tap to allow while using the app with precise location</string>
+    <string name="perm_location_always">Allowed all the time</string>
+    <string name="perm_location_while_in_use">Only while using the app. If the system stops the service, recording resumes only after you open the app. Allow all the time instead</string>
+    <string name="perm_location_denied">Precise location is needed to record tracks.</string>
+    <string name="perm_open_settings">Settings</string>
+    <string name="perm_background_title">Allow location all the time?</string>
+    <string name="perm_background_message">The recording service runs in the background. With “While using the app” only, it can\'t resume after the system stops it or the phone restarts, and the track has gaps.\n\nThe location permission page opens next. Choose “Allow all the time”.</string>
+    <string name="perm_background_allow">Open settings</string>
+    <string name="perm_later">Not now</string>
+    <string name="perm_notifications_title">Notifications</string>
+    <string name="perm_notifications_missing">Not allowed. Recording still works, but you won\'t see its status in the ongoing notification</string>
+    <string name="perm_granted">Allowed</string>
+    <string name="perm_exact_alarm_title">Alarms &amp; reminders</string>
+    <string name="perm_exact_alarm_missing">Not allowed. While the phone sleeps, GPS rounds are delayed and the interval grows</string>
+    <string name="perm_battery_title">Battery optimization</string>
+    <string name="perm_battery_unrestricted">Unrestricted</string>
+    <string name="perm_battery_missing">Restricted. While the phone sleeps, positioning may be delayed or paused. Set it to unrestricted</string>
+    <string name="perm_autostart_title">Autostart and battery saver</string>
+    <string name="perm_autostart_summary">On Xiaomi and similar phones, also allow “Autostart” and set the battery saver to “No restrictions” in the app settings, or recording won\'t resume after a reboot and may be stopped in the background</string>
+    <string name="track_banner_no_permission">No location permission. No new tracks are recorded.</string>
+    <string name="rec_channel_name">Track recording</string>
+    <string name="rec_channel_description">Ongoing notification while recording tracks</string>
+    <string name="rec_notification_title">Timeline Plus is recording your track</string>
+    <string name="rec_notification_starting">Starting…</string>
+    <string name="rec_notification_still">Still, GPS paused · %1$s this session</string>
+    <string name="rec_notification_waiting">Waiting for the next round · %1$s this session</string>
+    <string name="rec_notification_locating">Locating · %1$s this session</string>
+    <string name="rec_notification_location_off">System location is off, can\'t record</string>
 </resources>

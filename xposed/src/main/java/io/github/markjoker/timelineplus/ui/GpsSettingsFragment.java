@@ -1,10 +1,12 @@
 package io.github.markjoker.timelineplus.ui;
 
+import android.Manifest;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -46,16 +48,19 @@ import java.time.format.DateTimeFormatter;
 
 import io.github.markjoker.timelineplus.ModuleSettings;
 import io.github.markjoker.timelineplus.R;
-import io.github.markjoker.timelineplus.gps.GpsSettings;
+import io.github.markjoker.timelineplus.recorder.GpsSettings;
+import io.github.markjoker.timelineplus.recorder.RecorderControl;
+import io.github.markjoker.timelineplus.recorder.RecorderPrefs;
 import io.github.markjoker.timelineplus.history.HistoryDb;
 import io.github.markjoker.timelineplus.timelineentry.MapsInspector;
 import io.github.markjoker.timelineplus.track.GpxReader;
 import io.github.markjoker.timelineplus.track.TrackSegments;
 
 /**
- * 设置：强制显示时间轴入口和 GPS 打点总开关，GPS 打点参数（参考 GPSLogger 的常规和性能菜单，
- * 只保留对时间轴有用的项），轨迹记录。改动写入 Remote Preferences，GMS 进程监听到后立即按新设置调度。
- * 「轨迹记录」里的导出、导入和清除只读写模块 app 自己的数据库，模块没启用时也能用。
+ * 设置：强制显示时间轴入口（存在框架的 Remote Preferences，模块启用时才能改），
+ * GPS 打点总开关、后台运行所需的权限、GPS 打点参数（参考 GPSLogger 的常规和性能菜单）和轨迹记录。
+ * 轨迹记录的设置存在应用自己的 SharedPreferences，记录服务监听到后立即按新设置调度，
+ * 和模块是否启用无关。
  */
 public class GpsSettingsFragment extends TabFragment {
     private static final String TAG = "TimelinePlus";
@@ -92,7 +97,15 @@ public class GpsSettingsFragment extends TabFragment {
     private SettingRow reset;
     private SettingRow clearHistory;
     private SettingRow trackDistance;
+    private SettingRow permLocation;
+    private SettingRow permNotifications;
+    private SettingRow permExactAlarm;
+    private SettingRow permBattery;
     private boolean syncing;
+    /** 打开总开关时在等定位权限的结果。 */
+    private boolean enableAfterPermission;
+    /** 通知权限的结果回来后接着问后台定位（打开总开关的流程里）。 */
+    private boolean askBackgroundAfterNotifications;
     /** 正在导出或导入；同时只做一个。 */
     private boolean transferring;
     private PendingExport pendingExport;
@@ -105,6 +118,13 @@ public class GpsSettingsFragment extends TabFragment {
     /** 不少文件管理器把 .gpx 报成 application/octet-stream，所以不按类型过滤，读的时候再判断。 */
     private final ActivityResultLauncher<String[]> openTrack = registerForActivityResult(
             new ActivityResultContracts.OpenDocument(), this::onImportSource);
+    private final ActivityResultLauncher<String[]> requestLocation = registerForActivityResult(
+            new ActivityResultContracts.RequestMultiplePermissions(), r -> onLocationResult());
+    /** Android 11+ 不弹框，直接打开应用的定位权限页，用户选「始终允许」后返回。 */
+    private final ActivityResultLauncher<String> requestBackground = registerForActivityResult(
+            new ActivityResultContracts.RequestPermission(), g -> onPermissionsChanged());
+    private final ActivityResultLauncher<String> requestNotifications = registerForActivityResult(
+            new ActivityResultContracts.RequestPermission(), g -> onNotificationResult());
 
     @Nullable
     @Override
@@ -130,8 +150,8 @@ public class GpsSettingsFragment extends TabFragment {
         gpsTracking = SettingRow.addSwitch(view.findViewById(R.id.set_rows_gps),
                 R.string.settings_gps_tracking_title, R.string.settings_gps_tracking_summary)
                 .icon(R.drawable.ic_row_gps, Accent.BLUE);
-        gpsTracking.toggle.setOnCheckedChangeListener((b, checked) ->
-                putBoolean(ModuleSettings.KEY_GPS_TRACKING, checked));
+        gpsTracking.toggle.setOnCheckedChangeListener((b, checked) -> onTrackingToggled(checked));
+        addPermissionRows(view.findViewById(R.id.set_rows_permissions));
 
         ViewGroup location = view.findViewById(R.id.set_rows_location);
         ViewGroup acc = view.findViewById(R.id.set_rows_accuracy);
@@ -142,46 +162,46 @@ public class GpsSettingsFragment extends TabFragment {
         interval = SettingRow.addValue(location, R.string.set_interval_title, R.string.set_interval_summary)
                 .icon(R.drawable.ic_row_interval, Accent.BLUE);
         interval.view.setOnClickListener(v -> editNumber(R.string.set_interval_title,
-                ModuleSettings.KEY_GPS_INTERVAL_SECONDS, current().intervalSeconds,
-                ModuleSettings.MIN_GPS_INTERVAL_SECONDS, ModuleSettings.MAX_GPS_INTERVAL_SECONDS,
-                R.string.val_seconds, ModuleSettings.GPS_INTERVAL_PRESETS));
+                RecorderPrefs.KEY_GPS_INTERVAL_SECONDS, current().intervalSeconds,
+                RecorderPrefs.MIN_GPS_INTERVAL_SECONDS, RecorderPrefs.MAX_GPS_INTERVAL_SECONDS,
+                R.string.val_seconds, RecorderPrefs.GPS_INTERVAL_PRESETS));
         keepFix = SettingRow.addSwitch(location, R.string.set_keep_fix_title, R.string.set_keep_fix_summary)
                 .icon(R.drawable.ic_row_keep_fix, Accent.BLUE);
         keepFix.toggle.setOnCheckedChangeListener((b, checked) ->
-                putBoolean(ModuleSettings.KEY_GPS_KEEP_FIX, checked));
+                putBoolean(RecorderPrefs.KEY_GPS_KEEP_FIX, checked));
 
         accuracy = SettingRow.addValue(acc, R.string.set_accuracy_title, R.string.set_accuracy_summary)
                 .icon(R.drawable.ic_row_accuracy, Accent.YELLOW);
         accuracy.view.setOnClickListener(v -> editNumber(R.string.set_accuracy_title,
-                ModuleSettings.KEY_GPS_ACCURACY_METERS, current().accuracyMeters,
-                0, ModuleSettings.MAX_GPS_ACCURACY_METERS, R.string.val_meters, new int[]{0, 20, 40, 100}));
+                RecorderPrefs.KEY_GPS_ACCURACY_METERS, current().accuracyMeters,
+                0, RecorderPrefs.MAX_GPS_ACCURACY_METERS, R.string.val_meters, new int[]{0, 20, 40, 100}));
         retry = SettingRow.addValue(acc, R.string.set_retry_title, R.string.set_retry_summary)
                 .icon(R.drawable.ic_row_retry, Accent.YELLOW);
         retry.view.setOnClickListener(v -> editNumber(R.string.set_retry_title,
-                ModuleSettings.KEY_GPS_RETRY_SECONDS, current().retrySeconds,
-                0, ModuleSettings.MAX_GPS_RETRY_SECONDS, R.string.val_seconds, new int[]{0, 15, 30, 60}));
+                RecorderPrefs.KEY_GPS_RETRY_SECONDS, current().retrySeconds,
+                0, RecorderPrefs.MAX_GPS_RETRY_SECONDS, R.string.val_seconds, new int[]{0, 15, 30, 60}));
         timeout = SettingRow.addValue(acc, R.string.set_timeout_title, R.string.set_timeout_summary)
                 .icon(R.drawable.ic_row_timeout, Accent.YELLOW);
         timeout.view.setOnClickListener(v -> editNumber(R.string.set_timeout_title,
-                ModuleSettings.KEY_GPS_TIMEOUT_SECONDS, current().timeoutSeconds,
-                0, ModuleSettings.MAX_GPS_TIMEOUT_SECONDS, R.string.val_seconds, new int[]{0, 30, 60, 120}));
+                RecorderPrefs.KEY_GPS_TIMEOUT_SECONDS, current().timeoutSeconds,
+                0, RecorderPrefs.MAX_GPS_TIMEOUT_SECONDS, R.string.val_seconds, new int[]{0, 30, 60, 120}));
 
         onlyWhenMoving = SettingRow.addSwitch(motion, R.string.set_moving_title, R.string.set_moving_summary)
                 .icon(R.drawable.ic_row_moving, Accent.GREEN);
         onlyWhenMoving.toggle.setOnCheckedChangeListener((b, checked) ->
-                putBoolean(ModuleSettings.KEY_GPS_ONLY_WHEN_MOVING, checked));
+                putBoolean(RecorderPrefs.KEY_GPS_ONLY_WHEN_MOVING, checked));
         heartbeat = SettingRow.addValue(motion, R.string.set_heartbeat_title, R.string.set_heartbeat_summary)
                 .icon(R.drawable.ic_row_heartbeat, Accent.GREEN);
         heartbeat.view.setOnClickListener(v -> editNumber(R.string.set_heartbeat_title,
-                ModuleSettings.KEY_GPS_HEARTBEAT_MINUTES, current().heartbeatMinutes,
-                0, ModuleSettings.MAX_GPS_HEARTBEAT_MINUTES, R.string.val_minutes, new int[]{0, 15, 30, 60}));
+                RecorderPrefs.KEY_GPS_HEARTBEAT_MINUTES, current().heartbeatMinutes,
+                0, RecorderPrefs.MAX_GPS_HEARTBEAT_MINUTES, R.string.val_minutes, new int[]{0, 15, 30, 60}));
 
         trackDistance = SettingRow.addValue(track, R.string.set_track_distance_title,
                 R.string.set_track_distance_summary)
                 .icon(R.drawable.ic_row_distance, Accent.BLUE);
         trackDistance.view.setOnClickListener(v -> editNumber(R.string.set_track_distance_title,
-                ModuleSettings.KEY_GPS_TRACK_DISTANCE_METERS, current().trackDistanceMeters,
-                0, ModuleSettings.MAX_GPS_TRACK_DISTANCE_METERS, R.string.val_meters, new int[]{5, 10, 20, 50}));
+                RecorderPrefs.KEY_GPS_TRACK_DISTANCE_METERS, current().trackDistanceMeters,
+                0, RecorderPrefs.MAX_GPS_TRACK_DISTANCE_METERS, R.string.val_meters, new int[]{5, 10, 20, 50}));
         SettingRow export = SettingRow.addLink(track, R.string.set_export_title, R.string.set_export_summary)
                 .icon(R.drawable.ic_row_export, Accent.GREEN);
         export.view.setOnClickListener(v -> startExport());
@@ -203,15 +223,22 @@ public class GpsSettingsFragment extends TabFragment {
     }
 
     private GpsSettings current() {
-        return GpsSettings.read(host().prefs());
+        return GpsSettings.read(host().recorderPrefs());
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        // 从系统设置改完权限回来
+        if (hasView()) updatePermissionRows();
     }
 
     @Override
     void onModuleChanged() {
         SharedPreferences prefs = host().prefs();
         boolean active = prefs != null;
-        hint.setText(active ? R.string.set_hint : R.string.set_hint_inactive);
-        GpsSettings s = GpsSettings.read(prefs);
+        hint.setText(R.string.set_hint);
+        GpsSettings s = current();
         syncing = true;
         if (active) {
             forceEntry.toggle.setChecked(prefs.getBoolean(ModuleSettings.KEY_FORCE_TIMELINE_ENTRY,
@@ -236,18 +263,16 @@ public class GpsSettingsFragment extends TabFragment {
                 : getString(R.string.val_minutes, s.heartbeatMinutes));
         trackDistance.value.setText(getString(R.string.val_meters, s.trackDistanceMeters));
 
+        // 只有地图相关的设置要靠模块；轨迹记录是应用自己的功能
         forceEntry.setEnabled(active);
-        gpsTracking.setEnabled(active);
-        interval.setEnabled(active);
-        keepFix.setEnabled(active);
+        forceEntry.summary.setText(active ? R.string.settings_force_timeline_entry_summary
+                : R.string.settings_force_timeline_entry_inactive);
         // 保持 GPS 开启时不分轮，精度和超时用不上
-        accuracy.setEnabled(active && !s.keepFix);
-        retry.setEnabled(active && !s.keepFix && s.accuracyMeters > 0);
-        timeout.setEnabled(active && !s.keepFix);
-        onlyWhenMoving.setEnabled(active);
-        heartbeat.setEnabled(active && s.onlyWhenMoving);
-        trackDistance.setEnabled(active);
-        reset.setEnabled(active);
+        accuracy.setEnabled(!s.keepFix);
+        retry.setEnabled(!s.keepFix && s.accuracyMeters > 0);
+        timeout.setEnabled(!s.keepFix);
+        heartbeat.setEnabled(s.onlyWhenMoving);
+        updatePermissionRows();
         onGpsStatus();
     }
 
@@ -260,16 +285,13 @@ public class GpsSettingsFragment extends TabFragment {
     }
 
     private void putBoolean(String key, boolean value) {
-        SharedPreferences prefs = host().prefs();
-        if (prefs == null || syncing) return;
-        prefs.edit().putBoolean(key, value).apply();
+        if (syncing) return;
+        host().recorderPrefs().edit().putBoolean(key, value).apply();
         saved();
     }
 
     private void putInt(String key, int value) {
-        SharedPreferences prefs = host().prefs();
-        if (prefs == null) return;
-        prefs.edit().putInt(key, value).apply();
+        host().recorderPrefs().edit().putInt(key, value).apply();
         saved();
     }
 
@@ -282,7 +304,6 @@ public class GpsSettingsFragment extends TabFragment {
     /** 数字输入框：校验范围，下方可选快捷值。 */
     private void editNumber(int titleRes, String key, int currentValue, int min, int max,
                             int unitRes, int[] presets) {
-        if (host().prefs() == null) return;
         View content = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_number_input, null);
         TextInputLayout layout = content.findViewById(R.id.number_layout);
         TextInputEditText edit = content.findViewById(R.id.number_edit);
@@ -359,14 +380,11 @@ public class GpsSettingsFragment extends TabFragment {
     }
 
     private void confirmReset() {
-        if (host().prefs() == null) return;
         new MaterialAlertDialogBuilder(requireContext())
                 .setMessage(R.string.set_reset_confirm)
                 .setPositiveButton(R.string.set_reset_title, (d, w) -> {
-                    SharedPreferences prefs = host().prefs();
-                    if (prefs == null) return;
-                    SharedPreferences.Editor editor = prefs.edit();
-                    for (String key : ModuleSettings.GPS_KEYS) editor.remove(key);
+                    SharedPreferences.Editor editor = host().recorderPrefs().edit();
+                    for (String key : RecorderPrefs.GPS_KEYS) editor.remove(key);
                     editor.apply();
                     host().showMessage(getString(R.string.set_reset_done));
                     host().refreshGpsStatus();
@@ -374,6 +392,215 @@ public class GpsSettingsFragment extends TabFragment {
                 })
                 .setNegativeButton(R.string.dialog_cancel, null)
                 .show();
+    }
+
+    // ---- 总开关和权限 ----
+
+    /** 打开总开关：先要精确定位权限，拿到后再保存；之后建议允许通知和「始终允许」定位。 */
+    private void onTrackingToggled(boolean checked) {
+        if (syncing) return;
+        if (!checked) {
+            setTracking(false);
+            return;
+        }
+        if (RecorderControl.hasLocationPermission(requireContext())) {
+            setTracking(true);
+            suggestBackgroundPermissions();
+        } else {
+            enableAfterPermission = true;
+            requestLocation.launch(new String[]{
+                    Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION});
+        }
+    }
+
+    private void setTracking(boolean enabled) {
+        host().recorderPrefs().edit().putBoolean(RecorderPrefs.KEY_GPS_TRACKING, enabled).apply();
+        host().syncRecorder();
+        host().showMessage(getString(enabled ? R.string.settings_gps_started : R.string.settings_gps_stopped));
+        onModuleChanged();
+    }
+
+    private void onLocationResult() {
+        boolean enable = enableAfterPermission;
+        enableAfterPermission = false;
+        if (!isAdded()) return;
+        if (RecorderControl.hasLocationPermission(requireContext())) {
+            if (enable) {
+                setTracking(true);
+                suggestBackgroundPermissions();
+            } else {
+                onPermissionsChanged();
+            }
+            return;
+        }
+        // 没给，或只给了大致位置（Android 12+ 可以只选「大致」）：总开关退回关闭
+        syncing = true;
+        gpsTracking.toggle.setChecked(false);
+        syncing = false;
+        if (shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)) {
+            host().showMessage(getString(R.string.perm_location_denied));
+        } else {
+            // 选过「不再询问」，系统不会再弹框，只能去设置里开
+            host().showMessage(getString(R.string.perm_location_denied), R.string.perm_open_settings,
+                    this::openAppDetails);
+        }
+        updatePermissionRows();
+    }
+
+    /** 打开总开关后：先问通知，再说明为什么需要「始终允许」。都可以跳过。 */
+    private void suggestBackgroundPermissions() {
+        Context c = requireContext();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !RecorderControl.hasNotificationPermission(c)) {
+            askBackgroundAfterNotifications = true;
+            requestNotifications.launch(Manifest.permission.POST_NOTIFICATIONS);
+            return;
+        }
+        askBackgroundLocation();
+    }
+
+    private void onNotificationResult() {
+        boolean next = askBackgroundAfterNotifications;
+        askBackgroundAfterNotifications = false;
+        if (!isAdded()) return;
+        onPermissionsChanged();
+        if (next) askBackgroundLocation();
+    }
+
+    private void askBackgroundLocation() {
+        Context c = requireContext();
+        if (!RecorderControl.hasLocationPermission(c) || RecorderControl.hasBackgroundLocation(c)) return;
+        new MaterialAlertDialogBuilder(c)
+                .setTitle(R.string.perm_background_title)
+                .setMessage(R.string.perm_background_message)
+                .setPositiveButton(R.string.perm_background_allow, (d, w) -> requestBackgroundLocation())
+                .setNegativeButton(R.string.perm_later, null)
+                .show();
+    }
+
+    private void requestBackgroundLocation() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return;
+        try {
+            requestBackground.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION);
+        } catch (ActivityNotFoundException e) {
+            openAppDetails();
+        }
+    }
+
+    /** 权限或系统设置可能变了：刷新各行，按需启动记录服务。 */
+    private void onPermissionsChanged() {
+        if (!isAdded()) return;
+        updatePermissionRows();
+        host().syncRecorder();
+        onGpsStatus();
+    }
+
+    private void addPermissionRows(ViewGroup parent) {
+        permLocation = SettingRow.addLink(parent, R.string.perm_location_title, 0)
+                .icon(R.drawable.ic_row_location, Accent.BLUE);
+        permLocation.view.setOnClickListener(v -> fixLocationPermission());
+        permNotifications = SettingRow.addLink(parent, R.string.perm_notifications_title, 0)
+                .icon(R.drawable.ic_row_notifications, Accent.YELLOW);
+        permNotifications.view.setOnClickListener(v -> fixNotifications());
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            permExactAlarm = SettingRow.addLink(parent, R.string.perm_exact_alarm_title, 0)
+                    .icon(R.drawable.ic_row_alarm, Accent.GREEN);
+            permExactAlarm.view.setOnClickListener(v -> openExactAlarmSettings());
+        }
+        permBattery = SettingRow.addLink(parent, R.string.perm_battery_title, 0)
+                .icon(R.drawable.ic_row_battery, Accent.GREEN);
+        permBattery.view.setOnClickListener(v -> fixBatteryOptimization());
+        SettingRow autostart = SettingRow.addLink(parent, R.string.perm_autostart_title,
+                R.string.perm_autostart_summary)
+                .icon(R.drawable.ic_row_autostart, Accent.RED);
+        autostart.view.setOnClickListener(v -> openAppDetails());
+    }
+
+    private void updatePermissionRows() {
+        if (permLocation == null) return;
+        Context c = requireContext();
+        boolean fine = RecorderControl.hasLocationPermission(c);
+        boolean background = RecorderControl.hasBackgroundLocation(c);
+        showPermission(permLocation, fine && background,
+                !fine ? R.string.perm_location_missing
+                        : background ? R.string.perm_location_always : R.string.perm_location_while_in_use);
+        boolean notify = RecorderControl.hasNotificationPermission(c);
+        showPermission(permNotifications, notify, notify ? R.string.perm_granted : R.string.perm_notifications_missing);
+        if (permExactAlarm != null) {
+            boolean exact = RecorderControl.canScheduleExactAlarms(c);
+            showPermission(permExactAlarm, exact, exact ? R.string.perm_granted : R.string.perm_exact_alarm_missing);
+        }
+        boolean battery = RecorderControl.ignoresBatteryOptimizations(c);
+        showPermission(permBattery, battery, battery ? R.string.perm_battery_unrestricted : R.string.perm_battery_missing);
+    }
+
+    /** 已满足的用普通颜色，缺的用错误色提示。 */
+    private void showPermission(SettingRow row, boolean ok, int summaryRes) {
+        row.summary.setVisibility(View.VISIBLE);
+        row.summary.setText(summaryRes);
+        row.summary.setTextColor(com.google.android.material.color.MaterialColors.getColor(row.summary, ok
+                ? com.google.android.material.R.attr.colorOnSurfaceVariant
+                : androidx.appcompat.R.attr.colorError));
+    }
+
+    private void fixLocationPermission() {
+        Context c = requireContext();
+        if (!RecorderControl.hasLocationPermission(c)) {
+            requestLocation.launch(new String[]{
+                    Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION});
+        } else if (!RecorderControl.hasBackgroundLocation(c)) {
+            askBackgroundLocation();
+        } else {
+            openAppDetails();
+        }
+    }
+
+    private void fixNotifications() {
+        Context c = requireContext();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !RecorderControl.hasNotificationPermission(c)
+                && shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+            requestNotifications.launch(Manifest.permission.POST_NOTIFICATIONS);
+            return;
+        }
+        launchSettings(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, c.getPackageName()));
+    }
+
+    private void openExactAlarmSettings() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
+        launchSettings(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                Uri.fromParts("package", requireContext().getPackageName(), null)));
+    }
+
+    /** 还受限制时直接请求豁免（系统弹框）；已豁免时打开电池优化列表。 */
+    @android.annotation.SuppressLint("BatteryLife") // 记录轨迹需要在 Doze 中按时唤醒，属于豁免的正当用途
+    private void fixBatteryOptimization() {
+        Context c = requireContext();
+        Intent intent = RecorderControl.ignoresBatteryOptimizations(c)
+                ? new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                : new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        Uri.fromParts("package", c.getPackageName(), null));
+        launchSettings(intent);
+    }
+
+    private void openAppDetails() {
+        launchSettings(appDetailsIntent());
+    }
+
+    private Intent appDetailsIntent() {
+        return new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", requireContext().getPackageName(), null));
+    }
+
+    private void launchSettings(Intent intent) {
+        try {
+            startActivity(intent);
+        } catch (ActivityNotFoundException e) {
+            try {
+                startActivity(appDetailsIntent());
+            } catch (ActivityNotFoundException e2) {
+                host().showMessage(getString(R.string.settings_link_failed));
+            }
+        }
     }
 
     // ---- 清除 ----

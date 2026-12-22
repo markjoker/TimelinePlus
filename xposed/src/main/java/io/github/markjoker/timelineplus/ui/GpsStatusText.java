@@ -1,12 +1,12 @@
 package io.github.markjoker.timelineplus.ui;
 
 import android.content.Context;
-import android.content.SharedPreferences;
 
 import io.github.markjoker.timelineplus.R;
-import io.github.markjoker.timelineplus.gps.GpsSettings;
+import io.github.markjoker.timelineplus.recorder.GpsSettings;
+import io.github.markjoker.timelineplus.recorder.RecorderControl;
 
-import static io.github.markjoker.timelineplus.gps.GpsStatusContract.*;
+import static io.github.markjoker.timelineplus.recorder.GpsStatusContract.*;
 
 /** 首页状态行和概览状态卡片共用的状态描述。 */
 final class GpsStatusText {
@@ -23,22 +23,22 @@ final class GpsStatusText {
     }
 
     static GpsStatusText describe(Context c, TabFragment.Host host) {
-        SharedPreferences prefs = host.prefs();
-        if (prefs == null) {
-            return of(c, R.string.state_unavailable, c.getString(R.string.gps_status_module_inactive), Tone.ERROR);
+        GpsSettings local = GpsSettings.read(host.recorderPrefs());
+        if (!local.enabled) {
+            return of(c, R.string.state_off, c.getString(R.string.gps_status_disabled), Tone.NORMAL);
+        }
+        if (!RecorderControl.hasLocationPermission(c)) {
+            return of(c, R.string.state_unavailable, c.getString(R.string.gps_status_no_permission), Tone.ERROR);
         }
         GpsStatus s = host.gpsStatus();
         if (s == null) {
-            return host.gpsStatusTimedOut()
-                    ? of(c, R.string.state_unavailable, c.getString(R.string.gps_status_not_loaded), Tone.WARN)
+            return host.recorderNotRunning()
+                    ? of(c, R.string.state_unavailable, c.getString(R.string.gps_status_not_running), Tone.WARN)
                     : of(c, R.string.state_unavailable, c.getString(R.string.gps_status_connecting), Tone.NORMAL);
         }
-        GpsSettings local = GpsSettings.read(prefs);
         if (s.settings != null && !s.settings.equals(local.signature())) {
-            return of(c, stateTitle(s.state), c.getString(R.string.gps_status_out_of_sync), Tone.WARN);
-        }
-        if (!local.enabled) {
-            return of(c, R.string.state_off, c.getString(R.string.gps_status_disabled), Tone.NORMAL);
+            // 刚改过设置，记录服务马上会按新设置调度
+            return of(c, stateTitle(s.state), c.getString(R.string.gps_status_applying), Tone.NORMAL);
         }
         if (!s.providerEnabled) {
             return of(c, stateTitle(s.state), c.getString(R.string.gps_status_provider_off), Tone.ERROR);
@@ -71,7 +71,7 @@ final class GpsStatusText {
                         : c.getString(R.string.gps_status_continuous_searching), Tone.ACTIVE);
             }
             default:
-                // 设置一致且已开启，但 GMS 还没开始（刚启动、还在等 Application 就绪）
+                // 设置一致且已开启，但服务还没开始（刚启动）
                 return of(c, R.string.state_off, c.getString(R.string.gps_status_connecting), Tone.NORMAL);
         }
     }

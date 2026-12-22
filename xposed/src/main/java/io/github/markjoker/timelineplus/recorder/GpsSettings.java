@@ -1,8 +1,7 @@
-package io.github.markjoker.timelineplus.gps;
+package io.github.markjoker.timelineplus.recorder;
 
 import android.content.SharedPreferences;
 
-import io.github.markjoker.timelineplus.ModuleSettings;
 
 /**
  * GPS 打点设置的一次快照。读取时套上默认值和取值范围，读不到或类型不对也不会抛异常，
@@ -35,15 +34,15 @@ public final class GpsSettings {
     }
 
     public static GpsSettings defaults() {
-        return new GpsSettings(ModuleSettings.DEFAULT_GPS_TRACKING,
-                ModuleSettings.DEFAULT_GPS_INTERVAL_SECONDS,
-                ModuleSettings.DEFAULT_GPS_KEEP_FIX,
-                ModuleSettings.DEFAULT_GPS_ACCURACY_METERS,
-                ModuleSettings.DEFAULT_GPS_RETRY_SECONDS,
-                ModuleSettings.DEFAULT_GPS_TIMEOUT_SECONDS,
-                ModuleSettings.DEFAULT_GPS_ONLY_WHEN_MOVING,
-                ModuleSettings.DEFAULT_GPS_HEARTBEAT_MINUTES,
-                ModuleSettings.DEFAULT_GPS_TRACK_DISTANCE_METERS);
+        return new GpsSettings(RecorderPrefs.DEFAULT_GPS_TRACKING,
+                RecorderPrefs.DEFAULT_GPS_INTERVAL_SECONDS,
+                RecorderPrefs.DEFAULT_GPS_KEEP_FIX,
+                RecorderPrefs.DEFAULT_GPS_ACCURACY_METERS,
+                RecorderPrefs.DEFAULT_GPS_RETRY_SECONDS,
+                RecorderPrefs.DEFAULT_GPS_TIMEOUT_SECONDS,
+                RecorderPrefs.DEFAULT_GPS_ONLY_WHEN_MOVING,
+                RecorderPrefs.DEFAULT_GPS_HEARTBEAT_MINUTES,
+                RecorderPrefs.DEFAULT_GPS_TRACK_DISTANCE_METERS);
     }
 
     /** prefs 为 null（框架不可用）时返回默认值。 */
@@ -51,15 +50,15 @@ public final class GpsSettings {
         GpsSettings d = defaults();
         if (prefs == null) return d;
         return new GpsSettings(
-                getBoolean(prefs, ModuleSettings.KEY_GPS_TRACKING, d.enabled),
-                getInt(prefs, ModuleSettings.KEY_GPS_INTERVAL_SECONDS, d.intervalSeconds),
-                getBoolean(prefs, ModuleSettings.KEY_GPS_KEEP_FIX, d.keepFix),
-                getInt(prefs, ModuleSettings.KEY_GPS_ACCURACY_METERS, d.accuracyMeters),
-                getInt(prefs, ModuleSettings.KEY_GPS_RETRY_SECONDS, d.retrySeconds),
-                getInt(prefs, ModuleSettings.KEY_GPS_TIMEOUT_SECONDS, d.timeoutSeconds),
-                getBoolean(prefs, ModuleSettings.KEY_GPS_ONLY_WHEN_MOVING, d.onlyWhenMoving),
-                getInt(prefs, ModuleSettings.KEY_GPS_HEARTBEAT_MINUTES, d.heartbeatMinutes),
-                getInt(prefs, ModuleSettings.KEY_GPS_TRACK_DISTANCE_METERS, d.trackDistanceMeters));
+                getBoolean(prefs, RecorderPrefs.KEY_GPS_TRACKING, d.enabled),
+                getInt(prefs, RecorderPrefs.KEY_GPS_INTERVAL_SECONDS, d.intervalSeconds),
+                getBoolean(prefs, RecorderPrefs.KEY_GPS_KEEP_FIX, d.keepFix),
+                getInt(prefs, RecorderPrefs.KEY_GPS_ACCURACY_METERS, d.accuracyMeters),
+                getInt(prefs, RecorderPrefs.KEY_GPS_RETRY_SECONDS, d.retrySeconds),
+                getInt(prefs, RecorderPrefs.KEY_GPS_TIMEOUT_SECONDS, d.timeoutSeconds),
+                getBoolean(prefs, RecorderPrefs.KEY_GPS_ONLY_WHEN_MOVING, d.onlyWhenMoving),
+                getInt(prefs, RecorderPrefs.KEY_GPS_HEARTBEAT_MINUTES, d.heartbeatMinutes),
+                getInt(prefs, RecorderPrefs.KEY_GPS_TRACK_DISTANCE_METERS, d.trackDistanceMeters));
     }
 
     /**

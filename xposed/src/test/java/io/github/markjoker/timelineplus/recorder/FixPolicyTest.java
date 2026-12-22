@@ -1,10 +1,10 @@
-package io.github.markjoker.timelineplus.gps;
+package io.github.markjoker.timelineplus.recorder;
 
 import static org.junit.Assert.assertEquals;
 
 import org.junit.Test;
 
-import io.github.markjoker.timelineplus.gps.FixPolicy.Decision;
+import io.github.markjoker.timelineplus.recorder.FixPolicy.Decision;
 
 public class FixPolicyTest {
     @Test

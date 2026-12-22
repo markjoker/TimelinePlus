@@ -1,4 +1,4 @@
-package io.github.markjoker.timelineplus.gps;
+package io.github.markjoker.timelineplus.recorder;
 
 /**
  * 一轮定位里，收到定位后何时结束本轮（参考 GPSLogger 的精度过滤和重试逻辑重写）。

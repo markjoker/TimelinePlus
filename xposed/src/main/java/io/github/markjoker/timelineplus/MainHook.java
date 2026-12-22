@@ -1,6 +1,5 @@
 package io.github.markjoker.timelineplus;
 
-import android.os.Process;
 import android.util.Log;
 
 import java.util.Locale;
@@ -8,8 +7,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import io.github.libxposed.api.XposedModule;
 import io.github.markjoker.timelineplus.coord.Gcj02Hook;
-import io.github.markjoker.timelineplus.gps.GpsTracker;
-import io.github.markjoker.timelineplus.gps.GpsTrackingPolicy;
 import io.github.markjoker.timelineplus.telephony.CarrierSpoofHook;
 import io.github.markjoker.timelineplus.timelineentry.TimelineEntryHook;
 
@@ -19,9 +16,10 @@ import io.github.markjoker.timelineplus.timelineentry.TimelineEntryHook;
  *
  * <ul>
  *   <li>三个 Google 应用的所有进程：运营商伪装 {@link CarrierSpoofHook}</li>
- *   <li>GMS 主进程（主用户）：GPS 打点 {@link GpsTracker}</li>
  *   <li>地图进程：GCJ-02 偏移 {@link Gcj02Hook}；地图主进程另有时间轴入口 {@link TimelineEntryHook}</li>
  * </ul>
+ *
+ * 轨迹记录（GPS 打点）不在 hook 里，由模块应用自己的前台服务完成，见 {@code recorder.RecorderService}。
  */
 public class MainHook extends XposedModule {
     public static final String TAG = "TimelinePlus";
@@ -61,9 +59,6 @@ public class MainHook extends XposedModule {
             CarrierSpoofHook.install(this, cl);
         }
 
-        if (gms && first && GpsTrackingPolicy.shouldRunIn(processName, Process.myUid())) {
-            GpsTracker.install(this);
-        }
 
         if (maps && first && mapsInstalled.compareAndSet(false, true)) {
             Gcj02Hook.install(this, cl);

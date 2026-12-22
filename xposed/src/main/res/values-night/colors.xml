@@ -53,4 +53,7 @@
     <color name="accent_green">#6DDD81</color>
     <color name="accent_green_container">#135224</color>
     <color name="accent_on_green_container">#B1F2B5</color>
+    <!-- 回到当前位置按钮（深色）：蓝点调亮，光圈压暗 -->
+    <color name="recenter_dot">#FF8AB4F8</color>
+    <color name="recenter_halo">#FF1F3A5F</color>
 </resources>

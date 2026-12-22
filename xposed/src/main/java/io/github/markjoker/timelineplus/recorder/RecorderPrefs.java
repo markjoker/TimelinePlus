@@ -72,6 +72,13 @@ public final class RecorderPrefs {
     public static final int DEFAULT_GPS_TRACK_DISTANCE_METERS = 10;
     public static final int MAX_GPS_TRACK_DISTANCE_METERS = 1000;
 
+    /**
+     * 活动识别（Google Play 服务）：默认开，只在有 Google Play 服务、给了「身体活动」权限时真正生效，
+     * 见 {@link ActivityTracker}。不在 GPS_KEYS 里：恢复默认设置不动它。
+     */
+    public static final String KEY_ACTIVITY_RECOGNITION = "activity_recognition";
+    public static final boolean DEFAULT_ACTIVITY_RECOGNITION = true;
+
     /** GPS 打点的全部键，恢复默认设置时逐个删除。 */
     public static final String[] GPS_KEYS = {
             KEY_GPS_INTERVAL_SECONDS, KEY_GPS_KEEP_FIX, KEY_GPS_ACCURACY_METERS,

@@ -296,4 +296,11 @@
     <string name="rec_notification_waiting">等待下一轮定位 · 本次 %1$s</string>
     <string name="rec_notification_locating">正在定位 · 本次 %1$s</string>
     <string name="rec_notification_location_off">系统定位已关闭，无法记录</string>
+    <string name="map_recenter">回到当前位置</string>
+    <string name="set_activity_title">活动识别</string>
+    <string name="set_activity_summary">用 Google Play 服务识别步行、跑步、骑行和乘车，比只看速度准。耗电很少，不会多开 GPS。</string>
+    <string name="set_activity_off">已关闭，时间轴只按速度判断。</string>
+    <string name="set_activity_unavailable">这台手机没有可用的 Google Play 服务，时间轴只按速度判断。</string>
+    <string name="set_activity_no_permission">需要「身体活动」权限，点按授权。授权前按速度判断。</string>
+    <string name="set_activity_denied">没有「身体活动」权限，时间轴只按速度判断。</string>
 </resources>

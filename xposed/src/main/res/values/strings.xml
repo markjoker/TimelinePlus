@@ -301,4 +301,11 @@
     <string name="rec_notification_waiting">Waiting for the next round · %1$s this session</string>
     <string name="rec_notification_locating">Locating · %1$s this session</string>
     <string name="rec_notification_location_off">System location is off, can\'t record</string>
+    <string name="map_recenter">Back to my location</string>
+    <string name="set_activity_title">Activity recognition</string>
+    <string name="set_activity_summary">Uses Google Play services to tell walking, running, cycling and vehicles apart, more accurate than speed alone. Low battery use, no extra GPS.</string>
+    <string name="set_activity_off">Off. The timeline classifies trips by speed only.</string>
+    <string name="set_activity_unavailable">No usable Google Play services on this phone. The timeline classifies trips by speed only.</string>
+    <string name="set_activity_no_permission">Needs the Physical activity permission. Tap to allow; until then trips are classified by speed.</string>
+    <string name="set_activity_denied">Without the Physical activity permission, trips are classified by speed only.</string>
 </resources>

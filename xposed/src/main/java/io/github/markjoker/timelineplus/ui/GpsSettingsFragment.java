@@ -49,6 +49,7 @@ import java.time.format.DateTimeFormatter;
 import io.github.markjoker.timelineplus.ModuleSettings;
 import io.github.markjoker.timelineplus.R;
 import io.github.markjoker.timelineplus.recorder.GpsSettings;
+import io.github.markjoker.timelineplus.recorder.ActivityTracker;
 import io.github.markjoker.timelineplus.recorder.RecorderControl;
 import io.github.markjoker.timelineplus.recorder.RecorderPrefs;
 import io.github.markjoker.timelineplus.history.HistoryDb;
@@ -93,6 +94,9 @@ public class GpsSettingsFragment extends TabFragment {
     private SettingRow timeout;
     private SettingRow onlyWhenMoving;
     private SettingRow heartbeat;
+    private SettingRow activity;
+    /** 开 GPS 打点后的权限引导：通知 → 身体活动 → 始终允许定位，问完一项再问下一项。 */
+    private boolean askBackgroundAfterActivity;
     private SettingRow locationSettings;
     private SettingRow reset;
     private SettingRow clearHistory;
@@ -123,6 +127,8 @@ public class GpsSettingsFragment extends TabFragment {
     /** Android 11+ 不弹框，直接打开应用的定位权限页，用户选「始终允许」后返回。 */
     private final ActivityResultLauncher<String> requestBackground = registerForActivityResult(
             new ActivityResultContracts.RequestPermission(), g -> onPermissionsChanged());
+    private final ActivityResultLauncher<String> requestActivity = registerForActivityResult(
+            new ActivityResultContracts.RequestPermission(), g -> onActivityPermissionResult());
     private final ActivityResultLauncher<String> requestNotifications = registerForActivityResult(
             new ActivityResultContracts.RequestPermission(), g -> onNotificationResult());
 
@@ -195,6 +201,9 @@ public class GpsSettingsFragment extends TabFragment {
         heartbeat.view.setOnClickListener(v -> editNumber(R.string.set_heartbeat_title,
                 RecorderPrefs.KEY_GPS_HEARTBEAT_MINUTES, current().heartbeatMinutes,
                 0, RecorderPrefs.MAX_GPS_HEARTBEAT_MINUTES, R.string.val_minutes, new int[]{0, 15, 30, 60}));
+        activity = SettingRow.addSwitch(motion, R.string.set_activity_title, R.string.set_activity_summary)
+                .icon(R.drawable.ic_activity_run, Accent.GREEN);
+        activity.toggle.setOnCheckedChangeListener((b, checked) -> onActivityToggled(checked));
 
         trackDistance = SettingRow.addValue(track, R.string.set_track_distance_title,
                 R.string.set_track_distance_summary)
@@ -230,7 +239,91 @@ public class GpsSettingsFragment extends TabFragment {
     public void onResume() {
         super.onResume();
         // 从系统设置改完权限回来
-        if (hasView()) updatePermissionRows();
+        if (hasView()) {
+            updatePermissionRows();
+            updateActivityRow();
+        }
+    }
+
+    // ---- 活动识别 ----
+
+    /** 有 Google Play 服务才能开；开着但没给「身体活动」权限时用错误色提示，点按开关申请。 */
+    private void updateActivityRow() {
+        if (activity == null) return;
+        Context c = requireContext();
+        boolean available = ActivityTracker.available(c);
+        boolean enabled = ActivityTracker.enabled(c);
+        boolean granted = ActivityTracker.hasPermission(c);
+        syncing = true;
+        // 没给权限时显示为关：点一下就是「打开并申请权限」，不会反过来把设置关掉
+        activity.toggle.setChecked(available && enabled && granted);
+        activity.toggle.jumpDrawablesToCurrentState();
+        syncing = false;
+        activity.setEnabled(available);
+        int summary;
+        boolean ok = true;
+        if (!available) {
+            summary = R.string.set_activity_unavailable;
+        } else if (!enabled) {
+            summary = R.string.set_activity_off;
+        } else if (!granted) {
+            summary = R.string.set_activity_no_permission;
+            ok = false;
+        } else {
+            summary = R.string.set_activity_summary;
+        }
+        activity.summary.setText(summary);
+        activity.summary.setTextColor(com.google.android.material.color.MaterialColors.getColor(activity.summary, ok
+                ? com.google.android.material.R.attr.colorOnSurfaceVariant
+                : androidx.appcompat.R.attr.colorError));
+    }
+
+    private void onActivityToggled(boolean checked) {
+        if (syncing) return;
+        Context c = requireContext();
+        host().recorderPrefs().edit().putBoolean(RecorderPrefs.KEY_ACTIVITY_RECOGNITION, checked).apply();
+        if (checked && !ActivityTracker.hasPermission(c)) {
+            requestActivityPermission();
+            return;
+        }
+        onPermissionsChanged();
+        updateActivityRow();
+    }
+
+    private void requestActivityPermission() {
+        String perm = ActivityTracker.permission();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            requestActivity.launch(perm);
+        } else {
+            // Android 10 以前是安装时授予的权限，不会走到这里
+            onActivityPermissionResult();
+        }
+    }
+
+    private void onActivityPermissionResult() {
+        boolean next = askBackgroundAfterActivity;
+        askBackgroundAfterActivity = false;
+        if (!isAdded()) return;
+        Context c = requireContext();
+        if (!ActivityTracker.hasPermission(c) && !next) {
+            // 拒绝了：开关保持打开，提示里说明要权限；选过「不再询问」的，去设置里开
+            if (!shouldShowRequestPermissionRationale(ActivityTracker.permission())) {
+                host().showMessage(getString(R.string.set_activity_denied), R.string.perm_open_settings,
+                        this::openAppDetails);
+            } else {
+                host().showMessage(getString(R.string.set_activity_denied));
+            }
+        }
+        onPermissionsChanged();
+        updateActivityRow();
+        if (next) askBackgroundLocation();
+    }
+
+    /** 打开 GPS 打点时顺便问「身体活动」：有 Google Play 服务、活动识别开着、还没给的才问。 */
+    private boolean shouldAskActivity() {
+        Context c = requireContext();
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && ActivityTracker.available(c)
+                && ActivityTracker.enabled(c) && !ActivityTracker.hasPermission(c);
     }
 
     @Override
@@ -272,6 +365,7 @@ public class GpsSettingsFragment extends TabFragment {
         retry.setEnabled(!s.keepFix && s.accuracyMeters > 0);
         timeout.setEnabled(!s.keepFix);
         heartbeat.setEnabled(s.onlyWhenMoving);
+        updateActivityRow();
         updatePermissionRows();
         onGpsStatus();
     }
@@ -455,6 +549,15 @@ public class GpsSettingsFragment extends TabFragment {
             requestNotifications.launch(Manifest.permission.POST_NOTIFICATIONS);
             return;
         }
+        askActivityThenBackground();
+    }
+
+    private void askActivityThenBackground() {
+        if (shouldAskActivity()) {
+            askBackgroundAfterActivity = true;
+            requestActivity.launch(ActivityTracker.permission());
+            return;
+        }
         askBackgroundLocation();
     }
 
@@ -463,7 +566,7 @@ public class GpsSettingsFragment extends TabFragment {
         askBackgroundAfterNotifications = false;
         if (!isAdded()) return;
         onPermissionsChanged();
-        if (next) askBackgroundLocation();
+        if (next) askActivityThenBackground();
     }
 
     private void askBackgroundLocation() {

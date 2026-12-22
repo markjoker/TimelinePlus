@@ -44,6 +44,7 @@ This project bundles third-party material under the following licenses.
    (battery_android_full), ic_row_autostart (rocket_launch) and the
    notification icon ic_stat_recording (timeline) are Material Symbols
    (Outlined, weight 400) by Google, same source and license.
+   ic_recenter (the recenter button's dot and halo) is original artwork.
    The launcher icon (ic_launcher_foreground, ic_launcher_monochrome) is
    derived from the Material Symbols "timeline" icon, recolored with the Google
    brand colors and repositioned for an adaptive icon; same source and license.

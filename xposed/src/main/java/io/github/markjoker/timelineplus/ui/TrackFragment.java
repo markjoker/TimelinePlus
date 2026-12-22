@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.net.Uri;
+import android.location.Location;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -28,6 +29,8 @@ import com.google.android.material.datepicker.CalendarConstraints;
 import com.google.android.material.datepicker.DateValidatorPointBackward;
 import com.google.android.material.datepicker.MaterialDatePicker;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.floatingactionbutton.FloatingActionButton;
+import com.google.android.material.shape.MaterialShapeDrawable;
 import com.google.android.material.tabs.TabLayout;
 
 import java.time.Instant;
@@ -46,6 +49,7 @@ import io.github.markjoker.timelineplus.R;
 import io.github.markjoker.timelineplus.recorder.GpsSettings;
 import io.github.markjoker.timelineplus.recorder.RecorderControl;
 import io.github.markjoker.timelineplus.history.HistoryDb;
+import io.github.markjoker.timelineplus.track.ActivitySample;
 import io.github.markjoker.timelineplus.track.DayTimeline;
 import io.github.markjoker.timelineplus.track.TrackPoint;
 import io.github.markjoker.timelineplus.track.TrackSegments;
@@ -89,6 +93,7 @@ public class TrackFragment extends TabFragment {
     private TextView bannerText;
     private TextView bannerAction;
     private View timelineSheet;
+    private FloatingActionButton recenterButton;
     private BottomSheetBehavior<View> sheet;
     private View timelinePrev;
     private View timelineNext;
@@ -120,8 +125,16 @@ public class TrackFragment extends TabFragment {
     private int selected = -1;
     /** 下次画地图时移动镜头（换了日期或选中项）；只是数据刷新时不动镜头，免得打断拖动。 */
     private boolean fitPending = true;
+    /** 镜头跟着当前位置走（像 Google 地图点了定位按钮之后）。用户拖动地图就停止跟随。 */
+    private boolean following;
+    /** 用户拖动过地图，右下角显示「回到当前位置」。 */
+    private boolean recenterWanted;
 
     private TrackMap map;
+    /** 手机朝向，给当前位置画方向扇形；只在地图页可见时运行。 */
+    private HeadingSensor heading;
+    /** 地图看得见时每秒一次的 GPS，只画蓝点，不写轨迹。 */
+    private LiveLocation live;
     private boolean mapResumed;
     private Bundle mapState;
     private boolean consentAsked;
@@ -147,6 +160,13 @@ public class TrackFragment extends TabFragment {
         bannerText = view.findViewById(R.id.track_banner_text);
         bannerAction = view.findViewById(R.id.track_banner_action);
         timelineSheet = view.findViewById(R.id.timeline_sheet);
+        recenterButton = view.findViewById(R.id.map_recenter);
+        recenterButton.setOnClickListener(v -> {
+            following = true;
+            recenterWanted = false;
+            updateRecenterButton();
+            if (map != null) map.recenter(visibleTop(), sheetCover(), true);
+        });
         timelinePrev = view.findViewById(R.id.timeline_prev);
         timelineNext = view.findViewById(R.id.timeline_next);
         timelineDate = view.findViewById(R.id.timeline_date);
@@ -182,20 +202,29 @@ public class TrackFragment extends TabFragment {
         });
 
         sheet = BottomSheetBehavior.from(timelineSheet);
-        sheet.setState(BottomSheetBehavior.STATE_HALF_EXPANDED);
+        // 默认收起，地图占满；拉上来看停留和路程
+        sheet.setState(BottomSheetBehavior.STATE_COLLAPSED);
         sheet.addBottomSheetCallback(new BottomSheetBehavior.BottomSheetCallback() {
             @Override
             public void onStateChanged(@NonNull View v, int state) {
                 // 停稳后才挪地图 logo：拖动中每帧改地图布局会卡，吸附动画就看不出来了
                 if (state != BottomSheetBehavior.STATE_DRAGGING && state != BottomSheetBehavior.STATE_SETTLING) {
                     updateLogoMargin();
+                    // 面板高度变了，跟随中把位置重新放到可见区域中间
+                    if (following && map != null) map.recenter(visibleTop(), sheetCover(), true);
                 }
+                updateRecenterButton();
             }
 
             @Override
             public void onSlide(@NonNull View v, float offset) {
+                placeRecenterButton();
             }
         });
+        timelineSheet.addOnLayoutChangeListener((v, l, top, r, b, ol, ot, or, ob) -> placeRecenterButton());
+        recenterButton.addOnLayoutChangeListener((v, l, top, r, b, ol, ot, or, ob) -> placeRecenterButton());
+        // 面板背景是 BottomSheetBehavior 第一次布局时创建的 MaterialShapeDrawable，之后给它加描边
+        timelineSheet.post(this::outlineSheet);
         // 收起时正好露到分割线：按实际布局算，不同字号、汇总换行时也对齐
         View divider = view.findViewById(R.id.timeline_divider);
         divider.addOnLayoutChangeListener((v, l, top, r, b, ol, ot, or, ob) -> {
@@ -213,6 +242,11 @@ public class TrackFragment extends TabFragment {
         dailyChart.setOnSwipeListener(this::changeDay);
         mapPlaceholderButton.setOnClickListener(v -> askConsent());
 
+        heading = new HeadingSensor(requireContext(), deg -> {
+            if (map != null) map.setHeading(deg);
+        });
+        live = new LiveLocation(requireContext(), loc -> updateMyLocation());
+
         super.onViewCreated(view, savedInstanceState);
         setupMap();
         render();
@@ -227,6 +261,23 @@ public class TrackFragment extends TabFragment {
     private void showPage(int index) {
         mapPage.setVisibility(index == 0 ? View.VISIBLE : View.GONE);
         chartPage.setVisibility(index == 1 ? View.VISIBLE : View.GONE);
+        updateHeadingSensor();
+    }
+
+    /**
+     * 罗盘和实时定位只在地图看得见时开：地图已创建、页面在前台、当前是时间轴子页。
+     * 切到别的 Tab、移动图子页、后台或锁屏都会停掉。
+     */
+    private void updateHeadingSensor() {
+        if (heading == null) return;
+        boolean on = map != null && mapResumed && mapPage.getVisibility() == View.VISIBLE;
+        if (on) {
+            heading.start();
+            live.start();
+        } else {
+            heading.stop();
+            live.stop();
+        }
     }
 
     // ---- 生命周期 ----
@@ -289,6 +340,7 @@ public class TrackFragment extends TabFragment {
             map.onResume();
             mapResumed = true;
         }
+        updateHeadingSensor();
     }
 
     private void pauseMap() {
@@ -296,6 +348,7 @@ public class TrackFragment extends TabFragment {
             map.onPause();
             mapResumed = false;
         }
+        updateHeadingSensor();
     }
 
     // ---- 地图 ----
@@ -336,6 +389,8 @@ public class TrackFragment extends TabFragment {
         mapContainer.addView(map.view(), new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         mapPlaceholder.setVisibility(View.GONE);
+        map.setOnUserMoveListener(() -> mapPage.post(this::onUserMovedMap));
+        updateMyLocation();
         if (!isHidden()) resumeMap();
         fitPending = true;
         mapPage.post(() -> {
@@ -373,12 +428,108 @@ public class TrackFragment extends TabFragment {
         }
     }
 
+    /**
+     * 当前位置：地图页自己的实时 GPS（{@link LiveLocation}）和记录服务的最近一次定位，取较新的一个。
+     * 超过两分钟算旧的：点变灰，不画朝向。没有罗盘时用 GPS 航向（移动中才有）代替。
+     */
+    private void updateMyLocation() {
+        if (map == null) return;
+        // 地图页的实时定位和记录服务的最近一次定位，用较新的那个（室内搜不到卫星时实时定位会断）
+        double lat;
+        double lng;
+        float accuracy;
+        double altitude;
+        float bearing;
+        float speed;
+        long age;
+        Location l = live != null ? live.last() : null;
+        long liveAge = l != null ? LiveLocation.ageMillis(l) : Long.MAX_VALUE;
+        GpsStatus s = host().gpsStatus();
+        boolean statusFix = s != null && s.hasFix && !Double.isNaN(s.lat) && !Double.isNaN(s.lng);
+        long statusAge = statusFix ? s.sinceNow(s.fixAgeMs) : Long.MAX_VALUE;
+        if (l != null && liveAge <= statusAge) {
+            lat = l.getLatitude();
+            lng = l.getLongitude();
+            accuracy = l.hasAccuracy() ? l.getAccuracy() : Float.NaN;
+            altitude = l.hasAltitude() ? l.getAltitude() : Double.NaN;
+            bearing = l.hasBearing() ? l.getBearing() : Float.NaN;
+            speed = l.hasSpeed() ? l.getSpeed() : Float.NaN;
+            age = liveAge;
+        } else if (statusFix) {
+            lat = s.lat;
+            lng = s.lng;
+            accuracy = s.accuracy;
+            altitude = s.altitude;
+            bearing = s.bearing;
+            speed = s.speed;
+            age = statusAge;
+        } else {
+            return;
+        }
+        boolean stale = age > TrackMap.STALE_MILLIS;
+        map.setMyLocation(lat, lng, accuracy, stale);
+        if (following) map.recenter(visibleTop(), sheetCover(), false);
+        updateRecenterButton();
+        heading.setLocation(lat, lng, altitude);
+        if (!heading.available()) {
+            boolean moving = !stale && !Float.isNaN(bearing) && speed >= 1f;
+            map.setHeading(moving ? bearing : Float.NaN);
+        }
+    }
+
+    /** 面板的圆角背景加一圈 1dp 的 outlineVariant 描边，和阴影一起把上边缘从地图上区分出来。 */
+    private void outlineSheet() {
+        if (!hasView()) return;
+        if (timelineSheet.getBackground() instanceof MaterialShapeDrawable) {
+            MaterialShapeDrawable bg = (MaterialShapeDrawable) timelineSheet.getBackground();
+            bg.setStroke(getResources().getDisplayMetrics().density,
+                    MaterialColors.getColor(timelineSheet, com.google.android.material.R.attr.colorOutlineVariant));
+        }
+    }
+
     /** 面板盖住了地图底部多高。 */
+    /** 用户拖动了地图：停止跟随，显示「回到当前位置」。 */
+    private void onUserMovedMap() {
+        if (!hasView() || (recenterWanted && !following)) return;
+        following = false;
+        recenterWanted = true;
+        updateRecenterButton();
+    }
+
+    /** 拖动过地图、知道当前位置、面板没有全部展开时显示（全部展开时按钮会跑到屏幕顶上）。 */
+    private void updateRecenterButton() {
+        if (recenterButton == null) return;
+        boolean show = recenterWanted && map != null && map.hasMyLocation()
+                && sheet.getState() != BottomSheetBehavior.STATE_EXPANDED
+                && sheet.getState() != BottomSheetBehavior.STATE_DRAGGING;
+        placeRecenterButton();
+        if (show) {
+            recenterButton.show();
+        } else {
+            recenterButton.hide();
+        }
+    }
+
+    /** 按钮放在面板上沿上方 16dp，跟着面板上下移动。 */
+    private void placeRecenterButton() {
+        if (recenterButton == null || timelineSheet == null) return;
+        // 按钮还没显示过时高度是 0，用布局里固定的 48dp
+        float density = getResources().getDisplayMetrics().density;
+        float height = recenterButton.getHeight() > 0 ? recenterButton.getHeight() : 48 * density;
+        float y = timelineSheet.getTop() + timelineSheet.getTranslationY() - 16 * density - height;
+        recenterButton.setTranslationY(y - recenterButton.getTop());
+    }
+
+    /** 顶部提示盖住了地图上方多高。 */
+    private int visibleTop() {
+        return banner.getVisibility() == View.VISIBLE ? banner.getBottom() : 0;
+    }
+
     private int sheetCover() {
         int h = mapPage.getHeight();
         int top = timelineSheet.getTop();
         if (h <= 0) return 0;
-        int cover = top > 0 ? h - top : (int) (h * 0.45f);
+        int cover = top > 0 ? h - top : sheet.getPeekHeight();
         return Math.max(0, Math.min(cover, (int) (h * 0.6f)));
     }
 
@@ -391,17 +542,22 @@ public class TrackFragment extends TabFragment {
         if (map == null || !hasView()) return;
         DayTimeline t = shownData() != null ? shownData().timeline : null;
         if (t == null) return;
-        int top = banner.getVisibility() == View.VISIBLE ? banner.getBottom() : 0;
+        int top = visibleTop();
         map.show(t, selected, fitPending, top, sheetCover());
         if (!fitPending) return;
         if (!t.points.isEmpty()) {
+            // 看这天的轨迹，不跟随位置
+            following = false;
             fitPending = false;
             return;
         }
         // 这天没有轨迹：看最近一次定位。记录服务的状态可能还没到，到了再移（见 onGpsStatus）
         GpsStatus s = host().gpsStatus();
         if (s != null && s.hasFix) {
-            map.center(s.lat, s.lng);
+            map.center(s.lat, s.lng, top, sheetCover());
+            following = true;
+            recenterWanted = false;
+            updateRecenterButton();
             fitPending = false;
         }
     }
@@ -430,6 +586,7 @@ public class TrackFragment extends TabFragment {
         followToday = day.equals(LocalDate.now(zone));
         selected = -1;
         fitPending = true;
+        following = false;
         render();
         loadDay();
     }
@@ -464,20 +621,24 @@ public class TrackFragment extends TabFragment {
             long start = DayData.dayStartSeconds(day, zone);
             long end = DayData.dayStartSeconds(day.plusDays(1), zone);
             long earliest;
+            List<ActivitySample> acts;
             try {
                 HistoryDb db = HistoryDb.get(app);
                 l.points = db.points(start * 1000 - gap, end * 1000);
+                // 前后各多读几分钟，开头和结尾的路程也有结果可用
+                acts = db.activities(start * 1000 - 10 * 60_000L, end * 1000 + 60_000L);
                 l.rows = db.range(start, end);
                 earliest = db.earliestSeconds();
             } catch (RuntimeException e) {
                 Log.w(TAG, "load day failed", e);
                 l.points = Collections.emptyList();
                 l.rows = Collections.emptyList();
+                acts = Collections.emptyList();
                 earliest = -1;
             }
             List<TrackPoint> dayPoints = new ArrayList<>();
             for (TrackPoint p : l.points) if (p.timeMillis >= start * 1000) dayPoints.add(p);
-            l.timeline = DayTimeline.build(dayPoints, gap);
+            l.timeline = DayTimeline.build(dayPoints, acts, gap);
             final long first = earliest;
             main.post(() -> {
                 if (!hasView() || !day.equals(shownDay)) return;
@@ -583,6 +744,8 @@ public class TrackFragment extends TabFragment {
     private void select(int index) {
         selected = selected == index ? -1 : index;
         fitPending = true;
+        // 镜头要去看选中的那段，不再跟着当前位置
+        following = false;
         if (sheet.getState() == BottomSheetBehavior.STATE_EXPANDED) {
             sheet.setState(BottomSheetBehavior.STATE_HALF_EXPANDED);
             // 等面板收回后再按新的遮挡高度移动镜头
@@ -646,6 +809,7 @@ public class TrackFragment extends TabFragment {
             setDay(today);
             return;
         }
+        updateMyLocation();
         GpsStatus s = host().gpsStatus();
         if (fitPending && map != null && s != null && s.hasFix && shownData() != null) drawMap();
         int recorded = s != null ? s.pointsRecorded : -1;

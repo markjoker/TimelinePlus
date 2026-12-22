@@ -67,6 +67,8 @@ public class RecorderService extends Service implements Recorder.Listener {
             recorder = new Recorder(this, this);
             recorder.start();
         }
+        // 设置页开关活动识别、给了权限后会再发一次启动命令，这里按最新条件订阅或退订
+        ActivityTracker.sync(this);
         return START_STICKY;
     }
 
@@ -76,6 +78,7 @@ public class RecorderService extends Service implements Recorder.Listener {
         // 先清掉，shutdown 时 worker 线程里的状态回调就不会再去刷新通知
         recorder = null;
         if (r != null) r.shutdown();
+        ActivityTracker.stop(this);
         super.onDestroy();
     }
 

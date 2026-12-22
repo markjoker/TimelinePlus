@@ -20,6 +20,10 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <!-- 设置页请求不受电池优化限制，Doze 中分轮闹钟才不会被推迟 -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- 活动识别（Google Play 服务）：区分步行、跑步、骑行和乘车。Android 10 起是系统的「身体活动」权限，
+         更早的系统用 Google Play 服务定义的权限（安装时授予） -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <uses-permission android:name="com.google.android.gms.permission.ACTIVITY_RECOGNITION" />
     <!-- 开显著移动传感器、GPS 不需要额外权限 -->
 
     <queries>
@@ -51,6 +55,10 @@
             android:exported="false"
             android:foregroundServiceType="location" />
         <!-- 开机和应用升级后按设置恢复记录。BOOT_COMPLETED 是系统广播，接收者必须导出 -->
+        <!-- 活动识别结果：只由应用自己的 PendingIntent 送达，不导出 -->
+        <receiver
+            android:name=".recorder.ActivityReceiver"
+            android:exported="false" />
         <receiver
             android:name=".recorder.RecorderBootReceiver"
             android:exported="true">

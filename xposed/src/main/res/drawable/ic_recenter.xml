@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 回到当前位置按钮的图标：仿 Google 地图，浅蓝色光圈中间一个蓝点。颜色见 colors.xml -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@color/recenter_halo"
+        android:pathData="M12,1a11,11 0,1 1,0 22a11,11 0,1 1,0 -22z" />
+    <path
+        android:fillColor="@color/recenter_dot"
+        android:pathData="M12,8a4,4 0,1 1,0 8a4,4 0,1 1,0 -8z" />
+</vector>

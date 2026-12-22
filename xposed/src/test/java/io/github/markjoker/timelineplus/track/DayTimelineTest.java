@@ -164,4 +164,77 @@ public class DayTimelineTest {
         DayTimeline d = DayTimeline.build(tr.points, GAP);
         assertEquals(0, d.stayCount());
     }
+
+    // ---- 活动识别 ----
+
+    /** 从 fromMin 到 toMin 分钟，每 30 秒一次同一种结果。 */
+    private static List<ActivitySample> acts(int fromMin, int toMin, ActivitySample.Type type, int confidence) {
+        List<ActivitySample> out = new ArrayList<>();
+        for (long t = T0 + fromMin * 60_000L; t <= T0 + toMin * 60_000L; t += 30_000L) {
+            out.add(new ActivitySample(t, type, confidence));
+        }
+        return out;
+    }
+
+    private static List<Kind> kinds(List<TrackPoint> p, List<ActivitySample> a) {
+        return kinds(DayTimeline.build(p, a, GAP));
+    }
+
+    @Test
+    public void activityTellsSlowTrafficFromCycling() {
+        // 14 km/h：只看速度是骑行，识别结果是在车里
+        List<TrackPoint> p = new Track().at(0, 0).move(4, 20 * 60, 15).points;
+        assertEquals(List.of(Kind.CYCLE), kinds(p, Collections.emptyList()));
+        assertEquals(List.of(Kind.VEHICLE), kinds(p, acts(0, 20, ActivitySample.Type.VEHICLE, 80)));
+    }
+
+    @Test
+    public void activityTellsRunningFromCycling() {
+        // 13 km/h 快跑：只看速度是骑行
+        List<TrackPoint> p = new Track().at(0, 0).move(3.6, 20 * 60, 15).points;
+        assertEquals(List.of(Kind.CYCLE), kinds(p, Collections.emptyList()));
+        assertEquals(List.of(Kind.RUN), kinds(p, acts(0, 20, ActivitySample.Type.RUN, 90)));
+        // 「用脚移动」没细分时按速度：这个速度算跑
+        assertEquals(List.of(Kind.RUN), kinds(p, acts(0, 20, ActivitySample.Type.FOOT, 90)));
+        // 7.5 km/h 慢骑：只看速度是步行
+        List<TrackPoint> slow = new Track().at(0, 0).move(2.1, 20 * 60, 15).points;
+        assertEquals(List.of(Kind.CYCLE), kinds(slow, acts(0, 20, ActivitySample.Type.CYCLE, 75)));
+    }
+
+    @Test
+    public void lowConfidenceOrPoorCoverageFallsBackToSpeed() {
+        List<TrackPoint> p = new Track().at(0, 0).move(4, 20 * 60, 15).points;
+        assertEquals(List.of(Kind.CYCLE), kinds(p, acts(0, 20, ActivitySample.Type.VEHICLE, 40)));
+        // 只覆盖了前 6 分钟（加上 3 分钟有效期也不到一半）
+        assertEquals(List.of(Kind.CYCLE), kinds(p, acts(0, 6, ActivitySample.Type.VEHICLE, 80)));
+    }
+
+    @Test
+    public void carSpeedWinsOverFootOrBike() {
+        // 54 km/h 却识别成走路（手机在口袋里晃）：按车速算乘车
+        List<TrackPoint> p = new Track().at(0, 0).move(15, 15 * 60, 10).points;
+        assertEquals(List.of(Kind.VEHICLE), kinds(p, acts(0, 15, ActivitySample.Type.WALK, 70)));
+    }
+
+    @Test
+    public void activitySplitsWalkAndBusAtTheRightPlace() {
+        // 走 8 分钟到车站，上车后堵车，车速和骑车差不多
+        Track tr = new Track().at(0, 0).move(1.3, 8 * 60, 30).move(4.5, 15 * 60, 15);
+        List<ActivitySample> a = new ArrayList<>(acts(0, 8, ActivitySample.Type.WALK, 80));
+        a.addAll(acts(9, 23, ActivitySample.Type.VEHICLE, 85));
+        assertEquals(List.of(Kind.WALK, Kind.VEHICLE), kinds(tr.points, a));
+    }
+
+    @Test
+    public void activityAtPicksRecentSample() {
+        List<ActivitySample> a = List.of(new ActivitySample(T0, ActivitySample.Type.WALK, 80),
+                new ActivitySample(T0 + 10 * 60_000L, ActivitySample.Type.VEHICLE, 80));
+        assertEquals(ActivitySample.Type.WALK, DayTimeline.activityAt(a, T0 + 60_000L).type);
+        // 超过 3 分钟没新结果
+        assertEquals(null, DayTimeline.activityAt(a, T0 + 5 * 60_000L));
+        // 之后一分钟内有结果
+        assertEquals(ActivitySample.Type.VEHICLE, DayTimeline.activityAt(a, T0 + 9 * 60_000L + 30_000L).type);
+        assertEquals(ActivitySample.Type.WALK, DayTimeline.activityAt(a, T0 - 30_000L).type);
+        assertEquals(null, DayTimeline.activityAt(Collections.emptyList(), T0));
+    }
 }

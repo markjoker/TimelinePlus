@@ -117,7 +117,8 @@
                  面板在底部导航栏上方，不贴屏幕底边，所以不加系统手势区的留白 -->
             <LinearLayout
                 android:id="@+id/timeline_sheet"
-                style="@style/Widget.Material3.BottomSheet"
+                style="@style/Widget.TimelinePlus.TimelineSheet"
+                android:theme="@style/ThemeOverlay.TimelinePlus.NoElevationTint"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:orientation="vertical"
@@ -218,6 +219,28 @@
                     </LinearLayout>
                 </androidx.core.widget.NestedScrollView>
             </LinearLayout>
+
+            <!-- 回到当前位置：用户拖动地图后出现，在面板右上方、离面板 16dp，随面板移动（位置由代码设置）。
+                 样式仿 Google 地图：白色圆角方块，中间蓝点 -->
+            <com.google.android.material.floatingactionbutton.FloatingActionButton
+                android:id="@+id/map_recenter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|end"
+                android:layout_marginEnd="16dp"
+                android:contentDescription="@string/map_recenter"
+                android:theme="@style/ThemeOverlay.TimelinePlus.NoElevationTint"
+                android:visibility="gone"
+                app:backgroundTint="?attr/colorSurfaceContainerLowest"
+                app:elevation="4dp"
+                app:fabCustomSize="48dp"
+                app:hoveredFocusedTranslationZ="0dp"
+                app:maxImageSize="32dp"
+                app:pressedTranslationZ="2dp"
+                app:rippleColor="@color/recenter_halo"
+                app:shapeAppearanceOverlay="@style/ShapeAppearance.TimelinePlus.Recenter"
+                app:srcCompat="@drawable/ic_recenter"
+                app:tint="@null" />
         </androidx.coordinatorlayout.widget.CoordinatorLayout>
 
         <!-- 移动图页 -->

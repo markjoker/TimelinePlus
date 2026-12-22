@@ -98,5 +98,7 @@ dependencies {
     implementation(libs.material)
     // 轨迹页的地图（高德 3D 地图 SDK，含原生库）
     implementation(libs.amap.map3d)
+    // 活动识别（步行、跑步、骑行、乘车）：由 Google Play 服务提供，没有 Google Play 服务的手机上不启用
+    implementation(libs.play.services.location)
     testImplementation(libs.junit)
 }

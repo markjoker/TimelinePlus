@@ -34,6 +34,15 @@ public final class HistoryContract {
     /** 来源，见 {@code TrackPoint.SOURCE_*}。 */
     public static final String COL_SOURCE = "source";
 
+    /** 活动识别结果（Google Play 服务），时间轴分类路程用。只在有 Google Play 服务的手机上有，永久保留。 */
+    public static final String ACTIVITIES_TABLE = "activities";
+    /** UTC 毫秒，主键。 */
+    public static final String COL_ACT_TIME = "time_ms";
+    /** 类型，见 {@code ActivitySample.Type#code}。 */
+    public static final String COL_ACT_TYPE = "type";
+    /** 可能性，0–100。 */
+    public static final String COL_ACT_CONFIDENCE = "confidence";
+
     private HistoryContract() {
     }
 }

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Material 3 DayNight。深浅色只换 @color/md_*（values-night/colors.xml）。 -->
     <style name="Theme.TimelinePlus" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/md_primary</item>
@@ -36,6 +36,25 @@
         <item name="colorSurfaceInverse">@color/md_inverse_surface</item>
         <item name="colorOnSurfaceInverse">@color/md_inverse_on_surface</item>
         <item name="colorPrimaryInverse">@color/md_inverse_primary</item>
+    </style>
+
+    <!-- 轨迹页的时间轴面板：底色沿用 M3 默认，加阴影和一圈细描边（描边由 TrackFragment 设置），
+         上边缘和地图分得开。阴影用中性色：M3 默认会按阴影高度把底色往主色调染，看着发蓝 -->
+    <style name="Widget.TimelinePlus.TimelineSheet" parent="Widget.Material3.BottomSheet">
+        <item name="android:elevation">8dp</item>
+        <item name="android:outlineAmbientShadowColor" tools:targetApi="p">#40000000</item>
+        <item name="android:outlineSpotShadowColor" tools:targetApi="p">#66000000</item>
+    </style>
+
+    <!-- 关掉色调阴影（elevation overlay），阴影只是阴影，底色不变 -->
+    <style name="ThemeOverlay.TimelinePlus.NoElevationTint" parent="">
+        <item name="elevationOverlayEnabled">false</item>
+    </style>
+
+    <!-- 回到当前位置按钮：白色圆角方块，和 Google 地图一样 -->
+    <style name="ShapeAppearance.TimelinePlus.Recenter" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">14dp</item>
     </style>
 
     <!-- 分组标题：M3 列表分组用 labelLarge + primary 色 -->

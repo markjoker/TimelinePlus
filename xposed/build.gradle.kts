@@ -5,8 +5,8 @@ plugins {
     alias(libs.plugins.android.application)
 }
 
-val appVersionName: String by rootProject.extra
-val appVersionCode: Int by rootProject.extra
+val appVersionName = rootProject.extra["appVersionName"] as String
+val appVersionCode = rootProject.extra["appVersionCode"] as Int
 
 // 发布签名从环境变量读取：本地先 source release-signing/release.env，CI 由仓库 secrets 提供。
 // 缺少时照常构建，只是 release 包不签名；设置 REQUIRE_RELEASE_SIGNING=true 时缺少就报错。
@@ -32,7 +32,7 @@ base {
 
 android {
     namespace = "io.github.markjoker.timelineplus"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "io.github.markjoker.timelineplus"

@@ -1,5 +1,7 @@
 package io.github.markjoker.timelineplus.ui;
 
+import android.content.Context;
+import android.content.res.ColorStateList;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -22,6 +24,8 @@ final class SettingRow {
     final TextView value;
     /** 跳转行才有。 */
     final ImageView icon;
+    /** 前置彩色圆形图标，调用 {@link #icon} 后显示。 */
+    final ImageView leading;
 
     private SettingRow(View view) {
         this.view = view;
@@ -30,6 +34,23 @@ final class SettingRow {
         toggle = view.findViewById(R.id.row_switch);
         value = view.findViewById(R.id.row_value);
         icon = view.findViewById(R.id.row_icon);
+        leading = view.findViewById(R.id.row_leading);
+    }
+
+    /** 在行首显示彩色圆形图标（M3 列表的前置图标，底色和图标用同一强调色的容器色和容器上的颜色）。 */
+    SettingRow icon(int drawableRes, Accent accent) {
+        Context c = view.getContext();
+        leading.setImageResource(drawableRes);
+        leading.setImageTintList(ColorStateList.valueOf(accent.onContainer(c)));
+        leading.setBackgroundTintList(ColorStateList.valueOf(accent.container(c)));
+        leading.setVisibility(View.VISIBLE);
+        // 上方的分隔线和文字对齐：16dp 边距 + 40dp 图标 + 16dp 间距
+        ViewGroup parent = (ViewGroup) view.getParent();
+        int index = parent.indexOfChild(view);
+        if (index > 0 && parent.getChildAt(index - 1) instanceof MaterialDivider) {
+            ((MaterialDivider) parent.getChildAt(index - 1)).setDividerInsetStart(dp(view, 72));
+        }
+        return this;
     }
 
     static SettingRow addSwitch(ViewGroup parent, int titleRes, int summaryRes) {

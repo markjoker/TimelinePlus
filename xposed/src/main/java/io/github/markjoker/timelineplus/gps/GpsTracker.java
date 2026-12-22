@@ -22,10 +22,9 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.SystemClock;
 
-import java.util.List;
-
 import io.github.markjoker.timelineplus.MainHook;
 import io.github.markjoker.timelineplus.ModuleSettings;
+import io.github.markjoker.timelineplus.track.TrackPoint;
 
 import static io.github.markjoker.timelineplus.gps.GpsStatusContract.*;
 
@@ -44,6 +43,8 @@ import static io.github.markjoker.timelineplus.gps.GpsStatusContract.*;
  * 分轮：开 GPS → 精度达标、重试到期或单轮超时就关 GPS → 等间隔后开始下一轮，
  * 由 AlarmManager 唤醒。「保持 GPS 开启」时改为一直挂着请求。
  * 「只在移动时定位」时，两轮之间显著移动传感器没触发就暂停，触发后立即恢复。
+ *
+ * 达标的卫星定位经 {@link TrackFilter} 过滤后存成轨迹点，由 {@link HistoryUploader} 交给模块 app。
  *
  * 所有状态只在 worker 线程里读写。统计只在内存里，GMS 重启后清零。
  */
@@ -91,15 +92,15 @@ public final class GpsTracker {
     private long gpsOnTotal;
     private long lastTtff = -1;
     private final DistanceMeter distance = new DistanceMeter();
-    /** 每日移动图：按 15 分钟累加，结束的格子交给模块 app 保存。 */
-    private final BucketAccumulator buckets = new BucketAccumulator();
+    /** 本次运行存下的轨迹点数。 */
+    private int pointsRecorded;
+    /** 轨迹点过滤；跨会话保留上一个记录点，改设置重启会话不会多记一个点。 */
+    private final TrackFilter trackFilter = new TrackFilter();
     private HistoryUploader history;
 
     // GPS 请求和当前一轮
     private boolean gpsOn;
     private long gpsOnSince;
-    /** 和 gpsOnSince 同一时刻的墙上时间，用于按格子拆分 GPS 开启时长。 */
-    private long gpsOnSinceWall;
     private long cycleStart;
     /** 本轮第一个定位（含辅助位置）的时间，精度重试从这里算。 */
     private long firstFixAt;
@@ -138,7 +139,7 @@ public final class GpsTracker {
     private final LocationListener locationListener = new LocationListener() {
         @Override
         public void onLocationChanged(Location location) {
-            onFix(location);
+            handleFix(location);
         }
 
         // 下面三个在旧系统上是抽象方法，必须实现
@@ -193,6 +194,8 @@ public final class GpsTracker {
     private final BroadcastReceiver queryReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
+            // 设置页正打开着：先把攒着的点交出去，概览和地图能马上看到
+            if (history != null) history.flush();
             sendStatus();
         }
     };
@@ -333,7 +336,7 @@ public final class GpsTracker {
     private void startSession() {
         sessionActive = true;
         sessionStart = now();
-        cycles = fixes = accepted = assisted = inaccurate = timeouts = 0;
+        cycles = fixes = accepted = assisted = inaccurate = timeouts = pointsRecorded = 0;
         gpsOnTotal = 0;
         lastTtff = -1;
         lastResult = RESULT_NONE;
@@ -341,7 +344,7 @@ public final class GpsTracker {
         lastCycleStart = 0;
         motionSinceLastCycle = true;
         motionMisses = 0;
-        module.log("gps tracking: started (enabled|interval|keepFix|accuracy|retry|timeout|onlyWhenMoving|heartbeat = %s)",
+        module.log("gps tracking: started (enabled|interval|keepFix|accuracy|retry|timeout|onlyWhenMoving|heartbeat|trackDistance = %s)",
                 settings.signature());
         resume();
     }
@@ -351,10 +354,11 @@ public final class GpsTracker {
         sessionActive = false;
         cancelAlarm();
         stopGps();
-        if (history != null) history.submit(buckets.takeAll());
+        if (history != null) history.flush();
         disarmMotion();
         setState(STATE_OFF);
-        module.log("gps tracking: stopped after %d cycle(s), %d fix(es)", cycles, fixes);
+        module.log("gps tracking: stopped after %d cycle(s), %d fix(es), %d track point(s)",
+                cycles, fixes, pointsRecorded);
     }
 
     // ---- 分轮 ----
@@ -484,14 +488,6 @@ public final class GpsTracker {
 
     // ---- 事件 ----
 
-    private void onFix(Location loc) {
-        try {
-            handleFix(loc);
-        } finally {
-            saveFinishedBuckets();
-        }
-    }
-
     private void handleFix(Location loc) {
         long now = now();
         fixes++;
@@ -504,14 +500,16 @@ public final class GpsTracker {
         // 关 GPS 后才送到的定位只更新显示
         if (!continuous && !inCycle) return;
         if (firstFixAt == 0) firstFixAt = now;
-        if (fromSatellites) buckets.addFix(System.currentTimeMillis());
         if (fromSatellites && firstSatFixAt == 0) {
             firstSatFixAt = now;
             lastTtff = now - cycleStart;
         }
-        // 距离只用卫星定位累计；辅助位置是网络定位，混进来会多出假距离
+        // 距离和轨迹点只用卫星定位；辅助位置是网络定位，混进来会多出假距离和假路线
         if (continuous) {
-            if (fromSatellites) addDistance(loc);
+            if (fromSatellites) {
+                addDistance(loc);
+                recordPoint(loc, true);
+            }
             return;
         }
         FixPolicy.Decision d = FixPolicy.onFix(fromSatellites, loc.hasAccuracy(), loc.getAccuracy(),
@@ -519,6 +517,7 @@ public final class GpsTracker {
         switch (d) {
             case ACCEPT:
                 addDistance(loc);
+                recordPoint(loc, true);
                 endCycle(RESULT_ACCEPTED);
                 break;
             case GIVE_UP:
@@ -560,29 +559,39 @@ public final class GpsTracker {
     }
 
     private void addDistance(Location loc) {
-        double before = distance.totalMeters();
-        double after = distance.add(loc.getLatitude(), loc.getLongitude(),
+        distance.add(loc.getLatitude(), loc.getLongitude(),
                 loc.hasAccuracy() ? loc.getAccuracy() : Float.NaN);
-        buckets.addDistance(System.currentTimeMillis(), after - before);
     }
 
-    /** 把已经结束的格子交出去；没有新格子时重试之前没交上的。 */
-    private void saveFinishedBuckets() {
+    /**
+     * 卫星定位经过 {@link TrackFilter} 后存成轨迹点。时间用墙上时钟，和每日移动图、导出文件的时间一致。
+     * 坐标是 GMS 拿到的原始 WGS-84（地图进程里的 GCJ-02 偏移不影响这里）。
+     */
+    private void recordPoint(Location loc, boolean fromSatellites) {
         if (history == null) return;
-        List<BucketAccumulator.Bucket> done = buckets.takeCompleted(System.currentTimeMillis());
-        if (!done.isEmpty()) {
-            history.submit(done);
-        } else {
-            history.flush();
+        long wall = System.currentTimeMillis();
+        float acc = loc.hasAccuracy() ? loc.getAccuracy() : Float.NaN;
+        if (!trackFilter.accept(wall, loc.getLatitude(), loc.getLongitude(), acc,
+                settings.trackDistanceMeters)) {
+            return;
         }
+        int sats = satsUsed > 0 ? satsUsed : -1;
+        if (sats < 0) {
+            Bundle extras = loc.getExtras();
+            int n = extras != null ? extras.getInt("satellites", 0) : 0;
+            if (n > 0) sats = n;
+        }
+        history.add(new TrackPoint(wall, loc.getLatitude(), loc.getLongitude(), acc,
+                altitudeOf(loc, fromSatellites),
+                loc.hasSpeed() ? loc.getSpeed() : Float.NaN,
+                loc.hasBearing() ? loc.getBearing() : Float.NaN,
+                sats, TrackPoint.SOURCE_LOCAL));
+        pointsRecorded++;
     }
 
     private void onAlarm() {
-        try {
-            handleAlarm();
-        } finally {
-            saveFinishedBuckets();
-        }
+        handleAlarm();
+        if (history != null) history.flushIfDue();
     }
 
     private void handleAlarm() {
@@ -663,7 +672,6 @@ public final class GpsTracker {
         }
         gpsOn = true;
         gpsOnSince = now();
-        gpsOnSinceWall = System.currentTimeMillis();
         gnssFirstFix = false;
         satsInView = -1;
         satsUsed = -1;
@@ -679,7 +687,6 @@ public final class GpsTracker {
             module.log("gps tracking: remove updates failed: %s", e);
         }
         gpsOnTotal += now() - gpsOnSince;
-        buckets.addGpsOn(gpsOnSinceWall, System.currentTimeMillis());
         gpsOn = false;
     }
 
@@ -795,15 +802,7 @@ public final class GpsTracker {
             providerEnabled = false;
         }
         reply.putExtra(EXTRA_PROVIDER_ENABLED, providerEnabled);
-        // 正在累加的这一格（GPS 开着的部分实时算上），概览页的每日移动图用
-        long wall = System.currentTimeMillis();
-        long bucketStart = BucketAccumulator.bucketStartSeconds(wall);
-        BucketAccumulator.Bucket cur = buckets.current(wall);
-        long bucketGpsOn = cur != null ? cur.gpsOnMillis : 0;
-        if (gpsOn) bucketGpsOn += wall - Math.max(gpsOnSinceWall, bucketStart * 1000);
-        reply.putExtra(EXTRA_BUCKET_START, bucketStart);
-        reply.putExtra(EXTRA_BUCKET_DISTANCE_M, cur != null ? cur.distanceMeters : 0.0);
-        reply.putExtra(EXTRA_BUCKET_GPS_ON_MS, bucketGpsOn);
+        reply.putExtra(EXTRA_POINTS_RECORDED, pointsRecorded);
         reply.putExtra(EXTRA_HISTORY_PENDING, history != null ? history.pendingCount() : 0);
         try {
             app.sendBroadcast(reply);

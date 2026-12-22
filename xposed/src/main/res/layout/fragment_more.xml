@@ -38,20 +38,46 @@
                 android:orientation="vertical"
                 android:padding="16dp">
 
-                <TextView
+                <!-- 标题行：彩色圆形图标 + 标题和说明 -->
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/settings_signatures_title"
-                    android:textAppearance="?attr/textAppearanceBodyLarge"
-                    android:textColor="?attr/colorOnSurface" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:text="@string/settings_signatures_summary"
-                    android:textAppearance="?attr/textAppearanceBodyMedium"
-                    android:textColor="?attr/colorOnSurfaceVariant" />
+                    <ImageView
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:layout_marginEnd="16dp"
+                        android:background="@drawable/bg_icon_circle"
+                        android:backgroundTint="@color/accent_yellow_container"
+                        android:importantForAccessibility="no"
+                        android:padding="8dp"
+                        android:src="@drawable/ic_row_signature"
+                        app:tint="@color/accent_on_yellow_container" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/settings_signatures_title"
+                            android:textAppearance="?attr/textAppearanceBodyLarge"
+                            android:textColor="?attr/colorOnSurface" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/settings_signatures_summary"
+                            android:textAppearance="?attr/textAppearanceBodyMedium"
+                            android:textColor="?attr/colorOnSurfaceVariant" />
+                    </LinearLayout>
+                </LinearLayout>
 
                 <!-- 当前地图的签名匹配状态：检查中显示进度圈，结果显示图标 + 说明 -->
                 <LinearLayout
@@ -198,11 +224,14 @@
                 android:paddingEnd="16dp">
 
                 <ImageView
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="@drawable/bg_icon_circle"
+                    android:backgroundTint="@color/accent_blue_container"
                     android:importantForAccessibility="no"
+                    android:padding="8dp"
                     android:src="@drawable/ic_send"
-                    app:tint="?attr/colorOnSurfaceVariant" />
+                    app:tint="@color/accent_on_blue_container" />
 
                 <LinearLayout
                     android:layout_width="0dp"

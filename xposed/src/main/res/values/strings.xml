@@ -54,15 +54,12 @@
     <string name="settings_link_failed">Couldn\'t open the link</string>
     <string name="settings_footer">Google Maps settings are read once when Maps starts. After a change, force-stop Maps and open it again. GPS settings apply right away.</string>
     <!-- Bottom navigation -->
-    <string name="nav_home">Home</string>
-    <string name="nav_overview">Overview</string>
-    <string name="nav_settings">GPS settings</string>
+    <string name="nav_settings">Settings</string>
     <string name="nav_more">More</string>
 
-    <!-- Home: GPS for Timeline -->
+    <!-- Settings: GPS for Timeline switch -->
     <string name="settings_gps_tracking_title">GPS for Timeline</string>
     <string name="settings_gps_tracking_summary">Requests GPS in rounds inside Google Play services, so Timeline gets satellite positions and records fuller routes. GPS only, no Wi-Fi or cell positioning. Uses more battery. Replaces running GPSLogger in the background.</string>
-    <string name="home_gps_overview">Overview</string>
     <string name="settings_gps_saved">Saved. Google Play services applies it right away.</string>
 
     <string name="gps_status_connecting">Connecting to Google Play services…</string>
@@ -145,7 +142,7 @@
     <string name="fmt_results" translatable="false">%1$d / %2$d / %3$d / %4$d</string>
     <string name="fmt_gps_on">%1$s (%2$d%%)</string>
 
-    <string name="set_hint">Based on GPSLogger\'s general and performance options, keeping only what matters for Timeline. Google Play services applies changes right away.</string>
+    <string name="set_hint">The GPS options are based on GPSLogger\'s general and performance options, keeping only what matters for Timeline. Google Play services applies changes right away.</string>
     <string name="set_hint_inactive">Module not active, settings can\'t be changed.</string>
     <string name="set_section_location">Location</string>
     <string name="set_section_accuracy">Accuracy and timeouts</string>
@@ -169,7 +166,7 @@
     <string name="set_location_settings_title">System location settings</string>
     <string name="set_location_settings_summary">Turn system location on or off</string>
     <string name="set_reset_title">Reset to defaults</string>
-    <string name="set_reset_summary">Resets the GPS settings above. The GPS for Timeline switch on Home is kept.</string>
+    <string name="set_reset_summary">Resets the GPS options to defaults. The GPS for Timeline switch is kept.</string>
     <string name="set_reset_confirm">Reset GPS settings to defaults?</string>
     <string name="set_reset_done">Defaults restored</string>
     <string name="val_seconds">%d s</string>
@@ -195,13 +192,85 @@
     <string name="daily_next">Next day</string>
     <string name="daily_today">Today · %s</string>
     <string name="daily_yesterday">Yesterday · %s</string>
-    <string name="daily_gps_on">GPS on %s</string>
     <string name="daily_empty">No movement recorded this day</string>
-    <string name="chart_tooltip">%1$s–%2$s · %3$s · GPS %4$s</string>
-    <string name="chart_gps_off">off</string>
-    <string name="chart_description">Moved %1$s, GPS on %2$s</string>
-    <string name="set_clear_history_title">Clear movement history</string>
-    <string name="set_clear_history_summary">Deletes all records behind the Daily movement chart on Overview</string>
-    <string name="set_clear_history_confirm">Clear all movement history? This can\'t be undone.</string>
-    <string name="set_clear_history_done">Movement history cleared</string>
+    <string name="chart_tooltip">%1$s–%2$s · %3$s</string>
+    <string name="chart_description">Moved %1$s</string>
+    <string name="set_clear_history_title">Clear tracks and history</string>
+    <string name="set_clear_history_summary">Deletes all track points and the movement chart history</string>
+    <string name="set_clear_history_done">Tracks and movement history cleared</string>
+    <plurals name="daily_points">
+        <item quantity="one">%d track point</item>
+        <item quantity="other">%d track points</item>
+    </plurals>
+    <plurals name="set_clear_history_confirm">
+        <item quantity="one">This deletes %d track point and all daily movement history. It can\'t be undone.\n\nTo keep them, use Export tracks first.</item>
+        <item quantity="other">This deletes all %d track points and all daily movement history. It can\'t be undone.\n\nTo keep them, use Export tracks first.</item>
+    </plurals>
+    <string name="set_clear_history_button">Clear</string>
+    <string name="set_clear_history_countdown">Clear (%d)</string>
+    <string name="set_section_track">Track recording</string>
+    <string name="set_track_distance_title">Recording distance</string>
+    <string name="set_track_distance_summary">Save a new track point only after moving at least this far from the last one. The threshold is never smaller than the fix\'s accuracy, so GPS drift while still isn\'t saved as movement. While still, a point is still saved every 10 minutes to mark the stay.</string>
+    <string name="set_export_title">Export tracks</string>
+    <string name="set_export_summary">Save track points as a GPX file (WGS-84 coordinates) that other track apps can open</string>
+    <string name="set_import_title">Import tracks</string>
+    <string name="set_import_summary">Read track points from a GPX file, or a zip of GPX files. Points with a time already saved are skipped.</string>
+    <plurals name="export_all">
+        <item quantity="one">All tracks (%d point)</item>
+        <item quantity="other">All tracks (%d points)</item>
+    </plurals>
+    <string name="export_custom">Choose dates</string>
+    <string name="export_pick_dates">Choose dates</string>
+    <string name="export_zip">Compress as zip</string>
+    <string name="export_hint">One track per day. A new segment starts when two points are more than %s apart.</string>
+    <string name="export_button">Export</string>
+    <string name="export_none">No track points to export</string>
+    <string name="export_range_empty">No track points in the chosen dates</string>
+    <string name="export_running">Exporting…</string>
+    <plurals name="export_done">
+        <item quantity="one">Exported %d track point</item>
+        <item quantity="other">Exported %d track points</item>
+    </plurals>
+    <string name="export_failed">Export failed: %s</string>
+    <string name="import_running">Importing…</string>
+    <string name="import_done">Import finished. New: %1$d. Already saved: %2$d. Skipped (no time or invalid coordinates): %3$d.</string>
+    <string name="import_not_gpx">This file isn\'t a GPX file or a zip containing GPX files</string>
+    <string name="import_failed">Import failed: %s</string>
+    <string name="transfer_busy">An export or import is still running</string>
+    <string name="dialog_date_range">%1$s – %2$s</string>
+    <string name="file_picker_unavailable">No file picker is available on this device</string>
+    <string name="nav_track">Tracks</string>
+    <string name="nav_status">Status</string>
+    <string name="track_tab_map">Timeline</string>
+    <string name="track_tab_chart">Movement</string>
+    <string name="track_banner_inactive">Module not active. No new tracks are recorded.</string>
+    <string name="track_banner_gps_off">GPS for Timeline is off. No new tracks are recorded.</string>
+    <string name="track_banner_open_status">Details</string>
+    <string name="track_banner_open_settings">Turn on</string>
+    <string name="map_privacy_title">Show tracks on AMap</string>
+    <string name="map_privacy_message">The Tracks tab uses the AMap (Gaode) SDK for the base map. To load the map, the SDK goes online to fetch map data and collects device and network information as described in its privacy policy.\n\nYour track points are drawn on this device only. The module doesn\'t send them to AMap or any other server.</string>
+    <string name="map_privacy_agree">Agree</string>
+    <string name="map_privacy_decline">Don\'t use the map</string>
+    <string name="map_privacy_policy">Privacy policy</string>
+    <string name="map_not_agreed">The map needs your consent to the AMap privacy notice. The timeline and movement chart work without it.</string>
+    <string name="map_enable">Show map</string>
+    <string name="map_no_key">This build has no AMap key, so the map can\'t be shown.</string>
+    <string name="map_unsupported">The map isn\'t available on this device (only the arm64-v8a native library is bundled).</string>
+    <string name="map_failed">Couldn\'t load the map: %s</string>
+    <string name="timeline_empty">No tracks this day</string>
+    <string name="timeline_moving">moving %s</string>
+    <plurals name="timeline_stays">
+        <item quantity="one">%d stay</item>
+        <item quantity="other">%d stays</item>
+    </plurals>
+    <string name="timeline_stay">Stay</string>
+    <string name="timeline_walk">Walking</string>
+    <string name="timeline_run">Running</string>
+    <string name="timeline_cycle">Cycling</string>
+    <string name="timeline_vehicle">In a vehicle</string>
+    <string name="timeline_unknown">Unrecorded trip</string>
+    <string name="timeline_summary">%1$s · %2$s · %3$s</string>
+    <string name="timeline_range">%1$s – %2$s</string>
+    <string name="timeline_detail">%1$s · %2$s</string>
+    <string name="timeline_unknown_detail">%1$s in a straight line · %2$s</string>
 </resources>

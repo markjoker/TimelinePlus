@@ -65,6 +65,20 @@ public class GpsSettingsTest {
         assertNotEquals(base, GpsSettings.read(p).signature());
         p.values.remove(ModuleSettings.KEY_GPS_RETRY_SECONDS);
         assertEquals(base, GpsSettings.read(p).signature());
+        p.values.put(ModuleSettings.KEY_GPS_TRACK_DISTANCE_METERS, 25);
+        assertNotEquals(base, GpsSettings.read(p).signature());
+    }
+
+    @Test
+    public void trackDistanceDefaultsToTenMetersAndIsClamped() {
+        FakePrefs p = new FakePrefs();
+        assertEquals(10, GpsSettings.read(p).trackDistanceMeters);
+        p.values.put(ModuleSettings.KEY_GPS_TRACK_DISTANCE_METERS, 0);
+        assertEquals(0, GpsSettings.read(p).trackDistanceMeters);
+        p.values.put(ModuleSettings.KEY_GPS_TRACK_DISTANCE_METERS, -5);
+        assertEquals(0, GpsSettings.read(p).trackDistanceMeters);
+        p.values.put(ModuleSettings.KEY_GPS_TRACK_DISTANCE_METERS, 99_999);
+        assertEquals(ModuleSettings.MAX_GPS_TRACK_DISTANCE_METERS, GpsSettings.read(p).trackDistanceMeters);
     }
 
     /** 只实现读取的 SharedPreferences；类型不符时和系统实现一样抛 ClassCastException。 */

@@ -1,40 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Material 3 配色（浅色），由种子色 #4285F4（Google 蓝）按 Tonal Spot 方案生成。Android 12+ 默认改用壁纸取色。 -->
+<!-- Material 3 配色（浅色）：Google 应用的蓝色方案（主色 #0B57D0），白底、浅蓝灰容器，比按种子色生成的 Tonal Spot 更明亮。
+     不用壁纸取色：壁纸偏暖暗时生成的配色发灰发暗。 -->
 <resources>
-    <color name="md_primary">#445E91</color>
+    <color name="md_primary">#0B57D0</color>
     <color name="md_on_primary">#FFFFFF</color>
-    <color name="md_primary_container">#D8E2FF</color>
-    <color name="md_on_primary_container">#2B4678</color>
-    <color name="md_secondary">#575E71</color>
+    <color name="md_primary_container">#D3E3FD</color>
+    <color name="md_on_primary_container">#041E49</color>
+    <color name="md_secondary">#00639B</color>
     <color name="md_on_secondary">#FFFFFF</color>
-    <color name="md_secondary_container">#DBE2F9</color>
-    <color name="md_on_secondary_container">#3F4759</color>
-    <color name="md_tertiary">#715573</color>
+    <color name="md_secondary_container">#C2E7FF</color>
+    <color name="md_on_secondary_container">#001D35</color>
+    <color name="md_tertiary">#146C2E</color>
     <color name="md_on_tertiary">#FFFFFF</color>
-    <color name="md_tertiary_container">#FBD7FC</color>
-    <color name="md_on_tertiary_container">#583E5B</color>
-    <color name="md_error">#BA1A1A</color>
+    <color name="md_tertiary_container">#C4EED0</color>
+    <color name="md_on_tertiary_container">#072711</color>
+    <color name="md_error">#B3261E</color>
     <color name="md_on_error">#FFFFFF</color>
-    <color name="md_error_container">#FFDAD6</color>
-    <color name="md_on_error_container">#93000A</color>
-    <color name="md_background">#F9F9FF</color>
-    <color name="md_on_background">#1A1B20</color>
-    <color name="md_surface">#F9F9FF</color>
-    <color name="md_on_surface">#1A1B20</color>
-    <color name="md_surface_variant">#E1E2EC</color>
-    <color name="md_on_surface_variant">#44474F</color>
-    <color name="md_outline">#74777F</color>
-    <color name="md_outline_variant">#C4C6D0</color>
+    <color name="md_error_container">#F9DEDC</color>
+    <color name="md_on_error_container">#410E0B</color>
+    <color name="md_background">#FFFFFF</color>
+    <color name="md_on_background">#1F1F1F</color>
+    <color name="md_surface">#FFFFFF</color>
+    <color name="md_on_surface">#1F1F1F</color>
+    <color name="md_surface_variant">#E1E3E1</color>
+    <color name="md_on_surface_variant">#444746</color>
+    <color name="md_outline">#747775</color>
+    <color name="md_outline_variant">#C4C7C5</color>
     <color name="md_surface_container_lowest">#FFFFFF</color>
-    <color name="md_surface_container_low">#F3F3FA</color>
-    <color name="md_surface_container">#EDEDF4</color>
-    <color name="md_surface_container_high">#E8E7EE</color>
-    <color name="md_surface_container_highest">#E2E2E9</color>
-    <color name="md_surface_bright">#F9F9FF</color>
-    <color name="md_surface_dim">#D9D9E0</color>
-    <color name="md_inverse_surface">#2F3036</color>
-    <color name="md_inverse_on_surface">#F0F0F7</color>
-    <color name="md_inverse_primary">#ADC6FF</color>
+    <color name="md_surface_container_low">#F8FAFD</color>
+    <color name="md_surface_container">#F0F4F9</color>
+    <color name="md_surface_container_high">#E9EEF6</color>
+    <color name="md_surface_container_highest">#DDE3EA</color>
+    <color name="md_surface_bright">#FFFFFF</color>
+    <color name="md_surface_dim">#D3DBE5</color>
+    <color name="md_inverse_surface">#303030</color>
+    <color name="md_inverse_on_surface">#F2F2F2</color>
+    <color name="md_inverse_primary">#A8C7FA</color>
     <!-- 语义状态色：Google 绿 / 琥珀按 M3 色调规则取值（浅色：图标 tone 40、容器 tone 90、
          容器上的文字 tone 10，与 M3 错误色的取法一致）；深色见 values-night。
          不随壁纸取色变化，保证「成功是绿、警告是黄」可辨识。错误色用主题的 colorError（M3 红）。 -->
@@ -42,6 +43,23 @@
     <color name="status_success_container">#C4EED0</color>
     <color name="status_on_success_container">#072711</color>
     <color name="status_warning">#7C5800</color>
+    <!-- 强调色：Google 蓝、红、黄、绿（和桌面图标同一组颜色），用在设置行图标、分组图标和每日移动图。
+         按 M3 色调取值（浅色：强调色 tone 40、容器 tone 90、容器上的图标 tone 30；容器色度降到 40）。
+         配色固定，不随壁纸变化。 -->
+    <color name="accent_blue">#005AC1</color>
+    <color name="accent_blue_container">#D8E2FF</color>
+    <color name="accent_on_blue_container">#004494</color>
+    <color name="accent_red">#B91E17</color>
+    <color name="accent_red_container">#FFDAD5</color>
+    <color name="accent_on_red_container">#930004</color>
+    <color name="accent_yellow">#795900</color>
+    <color name="accent_yellow_container">#FFDEA0</color>
+    <color name="accent_on_yellow_container">#5C4300</color>
+    <color name="accent_green">#006E2C</color>
+    <color name="accent_green_container">#B1F2B5</color>
+    <color name="accent_on_green_container">#005320</color>
     <!-- 桌面图标底色 -->
     <color name="launcher_background">#FFFFFF</color>
+    <!-- 轨迹页「未记录的路程」的虚线和图标底色 -->
+    <color name="track_unknown">#FF8E918F</color>
 </resources>

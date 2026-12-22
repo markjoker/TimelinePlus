@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Timeline Plus：模块入口、作用域和 API 版本见 resources/META-INF/xposed/ -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 轨迹页的高德地图加载底图需要联网；轨迹点只在本机绘制，模块不会上传 -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
 
     <queries>
         <!-- 设置页加载已安装地图的类，检查时间轴入口签名能否匹配 -->
@@ -21,7 +25,13 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.TimelinePlus">
 
-        <!-- 每日移动历史：GMS 进程里的 GPS 打点把每 15 分钟的距离交到这里保存。
+        <!-- 高德地图 Key，在高德控制台绑定了包名和发布版 / 调试版签名的 SHA1。
+             值在构建时注入：本机读 local.properties 的 amap.apiKey，CI 读 AMAP_API_KEY -->
+        <meta-data
+            android:name="com.amap.api.v2.apikey"
+            android:value="${amapApiKey}" />
+
+        <!-- 移动历史：GMS 进程里的 GPS 打点把轨迹点交到这里保存。
              需要导出给 GMS 调用；HistoryProvider 只接受 Google Play 服务写入，不提供读取 -->
         <provider
             android:name=".history.HistoryProvider"

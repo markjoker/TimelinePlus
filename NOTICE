@@ -19,14 +19,27 @@ This project bundles third-party material under the following licenses.
 
    The vector icons in xposed/src/main/res/drawable/ named ic_arrow_back,
    ic_send, ic_open_in_new, ic_status_active (check_circle), ic_status_inactive
-   (error), ic_status_failed (cancel), ic_nav_home (home), ic_nav_overview
-   (gps_fixed), ic_nav_settings (tune), ic_nav_more (more_horiz) and
-   ic_chevron_right (chevron_right) and ic_chevron_left (chevron_left) are
-   Material Icons by Google.
+   (error), ic_status_failed (cancel), ic_nav_overview (gps_fixed),
+   ic_nav_settings (tune), ic_nav_more (more_horiz), ic_chevron_right
+   (chevron_right), ic_chevron_left (chevron_left), ic_row_distance
+   (straighten), ic_row_export (file_download), ic_row_import (file_upload),
+   ic_tab_chart (bar_chart), ic_activity_walk (directions_walk),
+   ic_activity_run (directions_run), ic_activity_cycle (directions_bike),
+   ic_activity_vehicle (directions_car), ic_activity_unknown (more_horiz) and
+   ic_activity_stay (place) are Material Icons by Google.
 
    Source: https://github.com/google/material-design-icons
    License: Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0
 
+   The vector icons named ic_row_interval (timer), ic_row_keep_fix
+   (my_location), ic_row_accuracy (adjust), ic_row_retry (replay),
+   ic_row_timeout (timer_off), ic_row_moving (directions_walk),
+   ic_row_heartbeat (monitor_heart), ic_row_location (location_on),
+   ic_row_reset (restart_alt), ic_row_clear_history (delete_history),
+   ic_row_maps (map), ic_row_gps (satellite_alt), ic_row_signature (key),
+   ic_row_launcher (apps), ic_section_daily (route), ic_section_fix
+   (location_on), ic_section_session (timer) and ic_section_env (memory) are
+   Material Symbols (Outlined, weight 400) by Google, same source and license.
    The launcher icon (ic_launcher_foreground, ic_launcher_monochrome) is
    derived from the Material Symbols "timeline" icon, recolored with the Google
    brand colors and repositioned for an adaptive icon; same source and license.

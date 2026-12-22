@@ -46,15 +46,12 @@
     <string name="settings_link_failed">无法打开链接</string>
     <string name="settings_footer">Google 地图相关设置只在地图启动时读取一次，修改后强行停止地图再重新打开即可生效。GPS 打点设置会立即生效。</string>
     <!-- 底部导航 -->
-    <string name="nav_home">首页</string>
-    <string name="nav_overview">概览</string>
-    <string name="nav_settings">GPS 设置</string>
+    <string name="nav_settings">设置</string>
     <string name="nav_more">更多</string>
 
-    <!-- 首页：GPS 打点 -->
+    <!-- 设置：GPS 打点开关 -->
     <string name="settings_gps_tracking_title">GPS 打点</string>
     <string name="settings_gps_tracking_summary">在 Google Play 服务里分轮请求 GPS，让时间轴拿到卫星定位，路线记录更完整。只用 GPS，不用 Wi-Fi 和基站定位。会增加耗电。开启后不需要再后台运行 GPSLogger。</string>
-    <string name="home_gps_overview">查看概览</string>
     <string name="settings_gps_saved">已保存，Google Play 服务会立即应用。</string>
 
     <!-- GPS 状态行。%s 是时长，如「12 秒」 -->
@@ -75,7 +72,7 @@
     <string name="gps_status_continuous">GPS 常开 · 上次定位 %s前</string>
     <string name="gps_status_continuous_searching">GPS 常开 · 正在搜索卫星</string>
 
-    <!-- 概览 -->
+    <!-- 状态 -->
     <string name="state_off">已关闭</string>
     <string name="state_waiting">等待下一轮</string>
     <string name="state_searching">搜星中</string>
@@ -142,7 +139,7 @@
     <string name="fmt_gps_on">%1$s（%2$d%%）</string>
 
     <!-- GPS 设置 -->
-    <string name="set_hint">这些设置参考 GPSLogger 的常规和性能选项，只保留对时间轴有用的项。修改后 Google Play 服务会立即应用。</string>
+    <string name="set_hint">GPS 打点的参数参考 GPSLogger 的常规和性能选项，只保留对时间轴有用的项。修改后 Google Play 服务会立即应用。</string>
     <string name="set_hint_inactive">模块未启用，设置不可修改。</string>
     <string name="set_section_location">定位</string>
     <string name="set_section_accuracy">精度与超时</string>
@@ -166,7 +163,7 @@
     <string name="set_location_settings_title">系统定位设置</string>
     <string name="set_location_settings_summary">打开或关闭系统定位</string>
     <string name="set_reset_title">恢复默认设置</string>
-    <string name="set_reset_summary">把上面的 GPS 设置恢复为默认值，不影响首页的 GPS 打点开关。</string>
+    <string name="set_reset_summary">把 GPS 打点的参数恢复为默认值，GPS 打点总开关保持不变。</string>
     <string name="set_reset_confirm">把 GPS 设置恢复为默认值？</string>
     <string name="set_reset_done">已恢复默认设置</string>
     <string name="val_seconds">%d 秒</string>
@@ -194,14 +191,81 @@
     <string name="daily_next">后一天</string>
     <string name="daily_today">今天 · %s</string>
     <string name="daily_yesterday">昨天 · %s</string>
-    <string name="daily_gps_on">GPS 开启 %s</string>
     <string name="daily_empty">这一天没有移动记录</string>
     <!-- %1$s 开始时间，%2$s 结束时间，%3$s 距离，%4$s GPS 开启时长 -->
-    <string name="chart_tooltip">%1$s–%2$s · %3$s · GPS %4$s</string>
-    <string name="chart_gps_off">未开启</string>
-    <string name="chart_description">当天移动 %1$s，GPS 开启 %2$s</string>
-    <string name="set_clear_history_title">清除移动历史</string>
-    <string name="set_clear_history_summary">删除「概览」里每日移动图保存的所有记录</string>
-    <string name="set_clear_history_confirm">清除所有移动历史？此操作无法撤销。</string>
-    <string name="set_clear_history_done">已清除移动历史</string>
+    <string name="chart_tooltip">%1$s–%2$s · %3$s</string>
+    <string name="chart_description">当天移动 %1$s</string>
+    <string name="set_clear_history_title">清除轨迹和移动历史</string>
+    <string name="set_clear_history_summary">删除全部轨迹点和移动图的历史记录</string>
+    <string name="set_clear_history_done">已清除轨迹和移动历史</string>
+    <plurals name="daily_points">
+        <item quantity="other">%d 个轨迹点</item>
+    </plurals>
+    <plurals name="set_clear_history_confirm">
+        <item quantity="other">将删除全部 %d 个轨迹点和每日移动历史，删除后无法恢复。\n\n如需保留，请先用「导出轨迹」备份。</item>
+    </plurals>
+    <string name="set_clear_history_button">清除</string>
+    <string name="set_clear_history_countdown">清除（%d）</string>
+    <string name="set_section_track">轨迹记录</string>
+    <string name="set_track_distance_title">记录距离</string>
+    <string name="set_track_distance_summary">离上一个轨迹点至少移动这么远才记一个新点。实际阈值不小于这次定位的精度，静止时的 GPS 漂移不会被记成移动。没有移动时每 10 分钟仍记一个点，标出停留时间。</string>
+    <string name="set_export_title">导出轨迹</string>
+    <string name="set_export_summary">把轨迹点保存为 GPX 文件（WGS-84 坐标），可以用其他轨迹软件打开</string>
+    <string name="set_import_title">导入轨迹</string>
+    <string name="set_import_summary">从 GPX 文件或装着 GPX 的 zip 读取轨迹点，已有相同时间的点会跳过</string>
+    <plurals name="export_all">
+        <item quantity="other">全部轨迹（%d 个点）</item>
+    </plurals>
+    <string name="export_custom">选择日期范围</string>
+    <string name="export_pick_dates">选择日期</string>
+    <string name="export_zip">压缩为 zip</string>
+    <string name="export_hint">每天一条轨迹，两点间隔超过 %s 时另起一段。</string>
+    <string name="export_button">导出</string>
+    <string name="export_none">没有可导出的轨迹点</string>
+    <string name="export_range_empty">所选日期内没有轨迹点</string>
+    <string name="export_running">正在导出…</string>
+    <plurals name="export_done">
+        <item quantity="other">已导出 %d 个轨迹点</item>
+    </plurals>
+    <string name="export_failed">导出失败：%s</string>
+    <string name="import_running">正在导入…</string>
+    <string name="import_done">导入 %1$d 个新点，%2$d 个已存在，跳过 %3$d 个（缺少时间或坐标无效）</string>
+    <string name="import_not_gpx">文件不是 GPX，也不是装着 GPX 的 zip</string>
+    <string name="import_failed">导入失败：%s</string>
+    <string name="transfer_busy">正在导出或导入，请稍候</string>
+    <string name="dialog_date_range">%1$s 至 %2$s</string>
+    <string name="file_picker_unavailable">这台设备上没有可用的文件选择器</string>
+    <string name="nav_track">轨迹</string>
+    <string name="nav_status">状态</string>
+    <string name="track_tab_map">时间轴</string>
+    <string name="track_tab_chart">移动图</string>
+    <string name="track_banner_inactive">模块未生效，不会记录新轨迹。</string>
+    <string name="track_banner_gps_off">GPS 打点已关闭，不会记录新轨迹。</string>
+    <string name="track_banner_open_status">查看</string>
+    <string name="track_banner_open_settings">去开启</string>
+    <string name="map_privacy_title">使用高德地图显示轨迹</string>
+    <string name="map_privacy_message">轨迹页用高德地图 SDK 显示底图。加载地图时，SDK 会联网获取地图数据，并按高德的隐私政策收集设备信息和网络信息。\n\n你的轨迹点只在本机绘制，模块不会把它们发给高德或其他服务器。</string>
+    <string name="map_privacy_agree">同意</string>
+    <string name="map_privacy_decline">不使用地图</string>
+    <string name="map_privacy_policy">隐私政策</string>
+    <string name="map_not_agreed">同意高德地图隐私说明后才能显示地图。时间轴和移动图不受影响。</string>
+    <string name="map_enable">显示地图</string>
+    <string name="map_no_key">这个安装包构建时没有配置高德地图 Key，无法显示地图。</string>
+    <string name="map_unsupported">这台设备不支持地图（安装包只带了 arm64-v8a 原生库）。</string>
+    <string name="map_failed">地图加载失败：%s</string>
+    <string name="timeline_empty">这一天没有轨迹</string>
+    <string name="timeline_moving">移动 %s</string>
+    <plurals name="timeline_stays">
+        <item quantity="other">%d 处停留</item>
+    </plurals>
+    <string name="timeline_stay">停留</string>
+    <string name="timeline_walk">步行</string>
+    <string name="timeline_run">跑步</string>
+    <string name="timeline_cycle">骑行</string>
+    <string name="timeline_vehicle">乘车</string>
+    <string name="timeline_unknown">未记录的路程</string>
+    <string name="timeline_summary">%1$s · %2$s · %3$s</string>
+    <string name="timeline_range">%1$s – %2$s</string>
+    <string name="timeline_detail">%1$s · %2$s</string>
+    <string name="timeline_unknown_detail">直线 %1$s · %2$s</string>
 </resources>

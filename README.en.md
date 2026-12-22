@@ -44,9 +44,9 @@ A bottom navigation bar has four tabs:
 
 | Tab | Contents |
 | :--- | :--- |
-| Home | Module status, Force Timeline entry, the GPS for Timeline switch and a live status line |
-| Overview | Daily movement chart, state, latest fix, session statistics and environment of GPS for Timeline |
-| GPS settings | GPS for Timeline options (below) |
+| Tracks | Two pages at the top: "Timeline" is an AMap map with a draggable panel listing the day, "Movement" is the daily movement chart (see "Tracks tab" below) |
+| Status | Whether the module is active, state, latest fix, session statistics and environment of GPS for Timeline; read-only |
+| Settings | Force Timeline entry, the GPS for Timeline switch and options, track recording (recording distance, export, import) and clearing data |
 | More | Timeline entry signature, launcher icon, about |
 
 The launcher icon appears after the module is opened from LSPosed once and can
@@ -82,7 +82,7 @@ Maps settings bounces back to the map.
 **Cause**: the entry is controlled by a boolean in the server-provided
 `ClientParameters`, which the server may not send in mainland China.
 
-**What it does**: with **Force Timeline entry** on (Home tab), the main Maps
+**What it does**: with **Force Timeline entry** on (Settings tab), the main Maps
 process hooks the getters returning that config object and sets the flag to
 `true`. When off, nothing is hooked. It only changes the Maps UI, not location
 or recording, and doesn't make GMS record if Timeline is off on the device.
@@ -107,6 +107,7 @@ the input; otherwise it asks for a new one.
 
 | Google Maps version | Signature (paste into settings) |
 | :--- | :--- |
+| 26.50.01.1037654286 | `cexe\|I\|axwd.L,ndi.c` |
 | 26.49.00.1032234246 | `cgfs\|J\|azbx.L,ncr.c` |
 | 26.48.00.1027729593 | `cgdd\|J\|ayzf.L,nci.c` |
 | 26.47.00.1022347503 | `cgcg\|J\|aywq.L,nbs.c` |
@@ -189,7 +190,7 @@ out, then wait one interval, woken by `AlarmManager`.
 - When off, no location is requested. Changes apply immediately. After first
   installing or updating the module, reboot or force-stop Google Play services.
 
-**Options** ("GPS settings" tab):
+**Options** (Settings tab):
 
 | Option | Default | Meaning |
 | :--- | :--- | :--- |
@@ -200,6 +201,7 @@ out, then wait one interval, woken by `AlarmManager`.
 | Round timeout | 60 s | Give up the round after this long; 0 = no limit |
 | Only when moving | on | Pause GPS when the significant motion sensor didn't fire for two rounds in a row; resume as soon as it does (a single miss while walking slowly or waiting at a light doesn't interrupt tracking). Devices without the sensor keep tracking normally |
 | Heartbeat while still | 0 (off) | Take a fix this often anyway while still |
+| Recording distance | 10 m | Save a new track point only after moving at least this far from the last one, 0–1000 m (see "Track recording" below) |
 
 There is also a shortcut to system location settings and "Reset to defaults".
 
@@ -212,18 +214,40 @@ then waits up to the accuracy retry time for a satellite fix and otherwise ends
 as "system-assisted". Outdoors the first satellite fix took a median of 3 s
 (9 s at the 90th percentile); indoors GPS stays on about 15 s per round.
 
-**Daily movement chart**: the top of Overview shows, in 15-minute slots, how far you moved (bars), the running total (curve) and how long GPS was on (strip below). Press or drag to inspect a slot; use the arrows or a quick horizontal swipe to change the day.
+**Track recording**: accurate satellite fixes (the one that ends a round, or every satellite fix when GPS is kept on) are saved as track points by these rules, based on GPSLogger's distance filter and OsmAnd's minimum displacement:
 
-- Distance only counts satellite fixes, ignoring jitter while still and system-assisted positions. It joins fixes about 30 s apart with straight lines, so it can differ from what Google Timeline shows.
-- Only distance, GPS-on time and fix count per slot are stored, **no coordinates**. The GMS process hands each finished slot to the module app, which keeps it in its own database (`history.db`) for one year, through a ContentProvider that only accepts writes from Google Play services.
-- If handing over fails, slots queue in the GMS process for up to 7 days. When GMS restarts, the current unsaved slot (up to 15 minutes) is lost.
-- "GPS settings → Other → Clear movement history" deletes all records.
+- Fixes without accuracy or worse than 100 m are not saved, nor are system-assisted positions.
+- A point less than 5 s after the last saved one is not saved (with GPS kept on there is a fix every second).
+- A point is saved once it is at least the recording distance or its own accuracy away from the last one, whichever is larger. Outdoors at 3–5 m accuracy the setting applies; indoors at 30 m you have to move 30 m, so drift while still isn't saved as a route.
+- Without movement, a point is still saved once 10 minutes have passed since the last one, to mark how long you stayed. With the default settings GPS pauses while still, so turn on "Heartbeat while still" to keep marking stays.
+
+Each point stores the time, WGS-84 coordinates, accuracy, altitude, speed, bearing and satellite count in the module's own database (`history.db`) and is **kept forever**. The GMS process hands points to the module app every 50 points or 5 minutes, and immediately while the settings page is open. If that fails they queue in the GMS process, up to 20,000 points. Points not yet handed over (up to about 5 minutes) are lost when GMS is killed. The module app receives them through a ContentProvider that only accepts writes from Google Play services and offers no reads.
+
+**Export and import** ("Settings → Track recording"):
+
+- Export writes GPX 1.1, for all points or a date range, optionally zipped. Each day is one `<trk>`; a new `<trkseg>` starts when two points are more than 6 minutes apart (2.5 × the interval for long intervals). Coordinates are raw WGS-84; accuracy, speed and bearing go in `<extensions>` (namespace `https://github.com/markjoker/TimelinePlus/gpx/1`), which other apps ignore.
+- Import reads GPX 1.0 / 1.1, or a zip of GPX files, including files from this module, GPSLogger, OsmAnd and Garmin. Only `<trkpt>` is read; points without a time or with invalid coordinates are skipped; a point whose time (to the millisecond) is already saved is skipped, so importing the same file twice adds nothing.
+- Files are read and written through the system file picker, so the module app needs no storage permission.
+
+**Daily movement chart**: "Tracks → Movement" shows, in 15-minute slots, how far you moved (bars) and the running total (curve), plus the day's number of track points. Press or drag to inspect a slot; use the arrows or a quick horizontal swipe to change the day.
+
+- Distance comes from track points: the straight line between two consecutive points counts toward the slot of the later one. It isn't counted when they are further apart in time than the gap above (subway, tunnel), so no long fake distances appear, at the cost of missing that stretch; nor when it isn't larger than the worse accuracy of the two (drift during a stay). It can differ from what Google Timeline shows.
+- Versions before track recording only stored distance per 15-minute slot, without coordinates. For days without track points the chart shows that old data.
+- "Settings → Other → Clear tracks and history" deletes all track points and the old data. The confirmation states how many points will be deleted, and its button only becomes active after a 3-second countdown.
+
+**Tracks tab** ("Tracks → Timeline"): modeled on the Google Maps timeline, with the map on top and a panel you can drag up and down. Collapsed, the panel shows the date and the day's summary (distance, time moving, number of stays); pulled up, it lists stays and trips in time order. Tap one to highlight it on the map, tap again to see the whole day. Tap the date to pick any day. When the module isn't active or GPS for Timeline is off, a note above the map says no new tracks are recorded.
+
+- **Stays**: starting from a point, all following points stay within 100 m for at least 5 minutes. GPS pauses while still, so a gap with no points whose two ends are close also counts as a stay. Two stays with less than 200 m of walking between them are merged. There are no place names yet: looking them up would send coordinates to AMap's reverse geocoding service.
+- **Trips**: points between stays are classified by speed: walking (< 8 km/h), running (8–12 km/h), cycling (12–25 km/h), in a vehicle (≥ 25 km/h, or the fastest 15% above 32 km/h). Pieces shorter than 3 minutes (traffic lights, jams) are merged into the longer neighbor. Speed alone can't tell fast running from slow cycling or a traffic jam from cycling; without activity recognition this is an approximation.
+- **Unrecorded trips**: where two points are further apart in time than the gap threshold (subway, tunnel), a grey dashed line shows the straight-line distance, which doesn't count toward the day's distance.
+- **Map**: AMap 3D map SDK. Track points are WGS-84 and are converted to GCJ-02 inside mainland China (not Hong Kong, Macao or Taiwan) before drawing, with the same rules as the Maps offset correction. The first time, a privacy notice is shown and the SDK is only initialized after you agree; without consent the timeline and movement chart still work, and "Show map" on the map area asks again. Loading base maps needs the network, so the module app now requests `INTERNET` and related permissions; track points are drawn locally and the module doesn't upload them.
+- Only the `arm64-v8a` map native library is bundled (32-bit would add about 13 MB); on other ABIs only the map is unavailable.
 
 **Why the interval floor is 15 s**: not a system limit (the system allows one
 fix per second). Timeline's GMS client sets `minUpdateInterval=15s`, so denser
 fixes don't reach it.
 
-**Checking that it works**: the Overview tab shows the state, latest fix,
+**Checking that it works**: the Status tab shows the state, latest fix,
 satellites, round results and how long GPS was on. The data comes from the GMS
 process and is kept in memory only. The module log has one line per round
 (no coordinates):
@@ -261,6 +285,14 @@ updates to released versions.
 is the commit count. Pushing a `v*` tag makes CI build a signed APK and publish
 a release.
 
+**AMap key**: the key is bound on the AMap open platform to the package `io.github.markjoker.timelineplus` and the SHA1 of the signing certificates (release and debug), and is not committed. Locally, put it in `local.properties`:
+
+```properties
+amap.apiKey=your key
+```
+
+CI reads the repository secret `AMAP_API_KEY`. Without a key the build still works; the Tracks tab just says no key is configured and shows no map.
+
 **Dependency verification**: versions are locked in `xposed/gradle.lockfile`
 and checksums are in `gradle/verification-metadata.xml`. After upgrading:
 
@@ -280,9 +312,10 @@ split by feature; unit tests are in the matching packages under `src/test`.
 | `telephony` | Carrier spoofing: `CarrierSpoofHook`, `CarrierProfile` |
 | `coord` | GCJ-02 offset: `Gcj02Hook`, `Gcj02`, `ExcludedRegions`, `ShiftMemo` |
 | `timelineentry` | Timeline entry and signature matching: `TimelineEntryHook`, `TimelineEntryTarget`, `SignatureTable`, `SignatureMatch`, `MapsInspector` |
-| `gps` | GPS for Timeline: `GpsTracker` (GMS process), `GpsSettings`, `FixPolicy`, `MotionGate`, `DistanceMeter`, `GpsTrackingPolicy`, `GpsStatusContract` |
-| `history` | Daily movement history: `HistoryProvider` (receives data from GMS), `HistoryDb`, `HistoryContract` |
-| `ui` | Settings page: `MainActivity` and the tab fragments, the `DailyMovementChart` view, `ModuleApp`, `GpsStatusClient`, `LauncherIcon` and helpers |
+| `gps` | GPS for Timeline: `GpsTracker` (GMS process), `GpsSettings`, `FixPolicy`, `MotionGate`, `DistanceMeter`, `TrackFilter` (track point filter), `HistoryUploader`, `GpsTrackingPolicy`, `GpsStatusContract` |
+| `history` | Movement history: `HistoryProvider` (receives track points from GMS), `HistoryDb`, `HistoryContract` |
+| `track` | Tracks (plain Java): `TrackPoint`, `TrackSegments` (segment and distance rules), `DayTimeline` (stays and trips), `GpxWriter`, `GpxReader`, `TrackFiles` (GPX / zip), `Geo` |
+| `ui` | Settings page: `MainActivity` and the tab fragments (`TrackFragment`, `OverviewFragment`, `GpsSettingsFragment`, `MoreFragment`), the AMap wrapper `TrackMap`, the `DailyMovementChart` view, `ModuleApp`, `GpsStatusClient`, `LauncherIcon` and helpers |
 
 ## Troubleshooting
 
@@ -301,7 +334,7 @@ page of the LSPosed manager.
    `no matching signature`, extract a signature as described above.
 4. The GMS main process logs `gps tracking: ready (...)` at start, then
    `gps tracking: started (...)` and one `cycle N ...` line per round when GPS
-   for Timeline is on. If Overview says Google Play services hasn't loaded the
+   for Timeline is on. If Status says Google Play services hasn't loaded the
    new module, reboot.
 
 ## Contact

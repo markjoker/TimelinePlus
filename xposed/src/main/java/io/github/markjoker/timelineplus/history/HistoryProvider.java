@@ -11,8 +11,9 @@ import android.os.Process;
 import java.util.Arrays;
 
 /**
- * 接收 GMS 进程交来的移动历史。只接受 Google Play 服务（和模块自己）写入，其他应用一律拒绝；
- * 不提供读取接口，设置页直接读 {@link HistoryDb}。
+ * 接收 GMS 进程交来的移动历史：{@code /points} 是轨迹点，{@code /buckets} 是旧版本的 15 分钟格子
+ * （升级后还没重启的 GMS 进程仍会交来）。只接受 Google Play 服务（和模块自己）写入，
+ * 其他应用一律拒绝；不提供读取接口，设置页直接读 {@link HistoryDb}。
  */
 public final class HistoryProvider extends ContentProvider {
     private static final String GMS_PACKAGE = "com.google.android.gms";
@@ -32,9 +33,13 @@ public final class HistoryProvider extends ContentProvider {
     public int bulkInsert(Uri uri, ContentValues[] values) {
         checkCaller();
         if (values == null || values.length == 0) return 0;
+        String path = uri.getLastPathSegment();
         long token = Binder.clearCallingIdentity();
         try {
-            return HistoryDb.get(context()).addAll(Arrays.asList(values));
+            HistoryDb db = HistoryDb.get(context());
+            if (HistoryContract.POINTS_PATH.equals(path)) return db.addPointValues(Arrays.asList(values));
+            if (HistoryContract.BUCKETS_PATH.equals(path)) return db.addAll(Arrays.asList(values));
+            throw new IllegalArgumentException("unknown uri " + uri);
         } finally {
             Binder.restoreCallingIdentity(token);
         }

@@ -2,7 +2,6 @@ package io.github.markjoker.timelineplus.ui;
 
 import android.app.Application;
 
-import com.google.android.material.color.DynamicColors;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -12,6 +11,7 @@ import io.github.libxposed.service.XposedServiceHelper;
 
 /**
  * 模块 app 进程入口：进程启动时注册一次 Xposed 服务监听。
+ * 配色固定用 themes.xml 里的明亮蓝色方案，不跟壁纸取色（壁纸偏暗时生成的配色发灰）。
  *
  * 框架在模块 app 启动后通过 XposedProvider 异步送来服务，页面可能早于它创建，
  * 所以这里保存最新的服务实例，并在送达时通知当前所有监听者。
@@ -29,8 +29,6 @@ public class ModuleApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
-        // Android 12+ 用壁纸取色（Material You）；更低版本用 themes.xml 里的静态配色。
-        DynamicColors.applyToActivitiesIfAvailable(this);
         LauncherIcon.initIfNeeded(this);
         XposedServiceHelper.registerListener(new XposedServiceHelper.OnServiceListener() {
             @Override

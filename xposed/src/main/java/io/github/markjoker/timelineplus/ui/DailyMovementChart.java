@@ -25,9 +25,10 @@ import java.time.format.DateTimeFormatter;
 import io.github.markjoker.timelineplus.R;
 
 /**
- * 每日移动图：每 15 分钟一根柱子表示移动距离，叠加一条当天累计距离的平滑曲线，
- * 下方一条色带表示每格 GPS 开了多久。按住或拖动显示这一格的数值，快速左右滑动切换日期。
- * 颜色全部取自 Material 3 主题，深浅色自动适配。
+ * 每日移动图：每 15 分钟一根柱子表示移动距离，叠加一条当天累计距离的平滑曲线。
+ * 按住或拖动显示这一格的数值，快速左右滑动切换日期。
+ * 横轴只画当天有数据的时段（见 {@link DayData#viewStart}），夜里没有数据的时间不占位置。
+ * 柱子、曲线和选中的柱子分别用 Google 蓝、红、黄（{@link Accent}），其余颜色取自主题。
  */
 public class DailyMovementChart extends View {
 
@@ -49,8 +50,6 @@ public class DailyMovementChart extends View {
     private final Paint selectedPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint linePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint stripTrackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint stripPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint gridPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint labelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint endLabelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -61,7 +60,6 @@ public class DailyMovementChart extends View {
     private final RectF rect = new RectF();
 
     private final float dp;
-    private final int colorStrip;
 
     // 触摸
     private float downX;
@@ -77,23 +75,21 @@ public class DailyMovementChart extends View {
         dp = getResources().getDisplayMetrics().density;
         touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
 
-        int primary = color(androidx.appcompat.R.attr.colorPrimary);
-        int tertiary = color(com.google.android.material.R.attr.colorTertiary);
+        int bars = Accent.BLUE.color(context);
+        int line = Accent.RED.color(context);
         int onVariant = color(com.google.android.material.R.attr.colorOnSurfaceVariant);
         int outlineVariant = color(com.google.android.material.R.attr.colorOutlineVariant);
-        colorStrip = color(com.google.android.material.R.attr.colorSecondary);
 
-        barPaint.setColor(primary);
-        livePaint.setColor(ColorUtils.setAlphaComponent(primary, 0x80));
-        selectedPaint.setColor(tertiary);
+        barPaint.setColor(bars);
+        livePaint.setColor(ColorUtils.setAlphaComponent(bars, 0x80));
+        selectedPaint.setColor(Accent.YELLOW.color(context));
 
-        linePaint.setColor(ColorUtils.setAlphaComponent(tertiary, 0xD0));
+        linePaint.setColor(ColorUtils.setAlphaComponent(line, 0xD0));
         linePaint.setStyle(Paint.Style.STROKE);
         linePaint.setStrokeWidth(2 * dp);
         linePaint.setStrokeCap(Paint.Cap.ROUND);
         linePaint.setStrokeJoin(Paint.Join.ROUND);
         fillPaint.setStyle(Paint.Style.FILL);
-        stripTrackPaint.setColor(color(com.google.android.material.R.attr.colorSurfaceContainerHighest));
 
         gridPaint.setColor(outlineVariant);
         gridPaint.setStyle(Paint.Style.STROKE);
@@ -102,7 +98,7 @@ public class DailyMovementChart extends View {
 
         labelPaint.setColor(onVariant);
         labelPaint.setTextSize(sp(11));
-        endLabelPaint.setColor(tertiary);
+        endLabelPaint.setColor(line);
         endLabelPaint.setTextSize(sp(11));
         endLabelPaint.setFakeBoldText(true);
 
@@ -114,7 +110,7 @@ public class DailyMovementChart extends View {
     void setData(DayData data, ZoneId zone) {
         this.data = data;
         this.zone = zone;
-        if (data == null || selected >= data.count) selected = -1;
+        if (data == null || selected < data.viewStart || selected >= data.viewEnd) selected = -1;
         fillPaint.setShader(null); // 尺寸或数据变了，重新生成渐变
         setContentDescription(describe());
         invalidate();
@@ -130,24 +126,25 @@ public class DailyMovementChart extends View {
         return 22 * dp;  // 留给最大刻度和提示框
     }
 
-    private float stripHeight() {
-        return 6 * dp;
-    }
-
     private float axisLabelHeight() {
         return 16 * dp;
     }
 
     private float barsBottom() {
-        return getHeight() - axisLabelHeight() - stripHeight() - 6 * dp;
+        return getHeight() - axisLabelHeight() - 6 * dp;
     }
 
     private float slotWidth() {
-        return data == null ? 0 : (getWidth() - getPaddingLeft() - getPaddingRight()) / (float) data.count;
+        return data == null ? 0 : (getWidth() - getPaddingLeft() - getPaddingRight()) / (float) data.viewCount();
     }
 
     private float slotLeft(int i) {
-        return getPaddingLeft() + i * slotWidth();
+        return getPaddingLeft() + (i - data.viewStart) * slotWidth();
+    }
+
+    /** 显示范围内、不是未来的最后一格（不含）。 */
+    private int drawEnd() {
+        return Math.min(data.viewEnd, data.futureIndex);
     }
 
     // ---- 绘制 ----
@@ -171,7 +168,7 @@ public class DailyMovementChart extends View {
         // 柱子：柱宽占每格的 70%，顶部圆角
         float barWidth = Math.max(1.5f * dp, slot * 0.7f);
         float radius = Math.min(barWidth / 2, 3 * dp);
-        for (int i = 0; i < data.count && i < data.futureIndex; i++) {
+        for (int i = data.viewStart; i < drawEnd(); i++) {
             int m = data.distanceMeters[i];
             if (m <= 0) continue;
             float h = Math.max(2 * dp, height * Math.min(1f, m / (float) ceiling));
@@ -185,7 +182,6 @@ public class DailyMovementChart extends View {
         }
 
         drawCumulative(canvas, top, bottom);
-        drawGpsStrip(canvas, bottom + 6 * dp);
         drawAxisLabels(canvas);
         if (selected >= 0) drawTooltip(canvas, selected, top);
     }
@@ -194,8 +190,8 @@ public class DailyMovementChart extends View {
     private void drawCumulative(Canvas canvas, float top, float bottom) {
         int total = data.totalDistance();
         if (total <= 0) return;
-        int last = Math.min(data.futureIndex, data.count) - 1;
-        if (last < 0) return;
+        int last = drawEnd() - 1;
+        if (last < data.viewStart) return;
         float height = bottom - top;
         linePath.reset();
         fillPath.reset();
@@ -206,7 +202,7 @@ public class DailyMovementChart extends View {
         fillPath.moveTo(prevX, bottom);
         fillPath.lineTo(prevX, prevY);
         int sum = 0;
-        for (int i = 0; i <= last; i++) {
+        for (int i = data.viewStart; i <= last; i++) {
             sum += data.distanceMeters[i];
             float x = slotLeft(i) + slot;
             float y = bottom - height * sum / (float) total;
@@ -240,35 +236,20 @@ public class DailyMovementChart extends View {
         canvas.drawText(label, Math.max(getPaddingLeft(), lx), Math.max(sp(11), ly), endLabelPaint);
     }
 
-    /** GPS 开启条：每格颜色深浅表示 GPS 开了这一格的多少比例。 */
-    private void drawGpsStrip(Canvas canvas, float y) {
-        float h = stripHeight();
-        float r = h / 2;
-        rect.set(getPaddingLeft(), y, getWidth() - getPaddingRight(), y + h);
-        canvas.drawRoundRect(rect, r, r, stripTrackPaint);
-        canvas.save();
-        canvas.clipRect(rect);
-        float slot = slotWidth();
-        for (int i = 0; i < data.count; i++) {
-            int s = data.gpsOnSeconds[i];
-            if (s <= 0) continue;
-            float ratio = Math.min(1f, s / 900f);
-            // 开过就至少能看见，开满一格最深
-            int alpha = (int) (0x50 + (0xFF - 0x50) * ratio);
-            stripPaint.setColor(ColorUtils.setAlphaComponent(colorStrip, alpha));
-            canvas.drawRect(slotLeft(i), y, slotLeft(i) + slot + 0.5f, y + h, stripPaint);
-        }
-        canvas.restore();
-    }
-
+    /** 横轴整点刻度：按显示的时长选间隔，最多 7 个。 */
     private void drawAxisLabels(Canvas canvas) {
         float y = getHeight() - 3 * dp;
-        float width = getWidth() - getPaddingLeft() - getPaddingRight();
-        for (int hour = 0; hour <= 24; hour += 6) {
+        float left = getPaddingLeft();
+        float right = getWidth() - getPaddingRight();
+        int step = DayData.hourStep(data.viewCount() / 4);
+        for (int i = data.viewStart; i <= data.viewEnd; i++) {
+            if (!data.isHourStart(i)) continue;
+            int hour = i == data.count ? 24 : data.localTime(i).getHour();
+            if (hour % step != 0) continue;
             String text = String.valueOf(hour);
-            float x = getPaddingLeft() + width * hour / 24f;
+            float x = slotLeft(i);
             float w = labelPaint.measureText(text);
-            float tx = hour == 0 ? x : hour == 24 ? x - w : x - w / 2;
+            float tx = Math.max(left, Math.min(x - w / 2, right - w));
             canvas.drawText(text, tx, y, labelPaint);
         }
     }
@@ -292,17 +273,13 @@ public class DailyMovementChart extends View {
         long start = data.bucketStart(i);
         String from = HM.format(Instant.ofEpochSecond(start).atZone(zone));
         String to = HM.format(Instant.ofEpochSecond(start + 15 * 60).atZone(zone));
-        int s = data.gpsOnSeconds[i];
-        return c.getString(R.string.chart_tooltip, from, to,
-                Formats.distance(c, data.distanceMeters[i]),
-                s > 0 ? Formats.duration(c, s * 1000L) : c.getString(R.string.chart_gps_off));
+        return c.getString(R.string.chart_tooltip, from, to, Formats.distance(c, data.distanceMeters[i]));
     }
 
     private String describe() {
         if (data == null) return null;
         Context c = getContext();
-        return c.getString(R.string.chart_description, Formats.distance(c, data.totalDistance()),
-                Formats.duration(c, data.totalGpsOnSeconds() * 1000L));
+        return c.getString(R.string.chart_description, Formats.distance(c, data.totalDistance()));
     }
 
     // ---- 触摸 ----
@@ -361,7 +338,7 @@ public class DailyMovementChart extends View {
     private void select(float x) {
         removeCallbacks(clearSelection);
         int i = (int) ((x - getPaddingLeft()) / Math.max(1f, slotWidth()));
-        i = Math.max(0, Math.min(Math.min(data.count, data.futureIndex) - 1, i));
+        i = Math.max(data.viewStart, Math.min(drawEnd() - 1, i + data.viewStart));
         if (i != selected) {
             selected = i;
             invalidate();

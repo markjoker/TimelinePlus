@@ -17,9 +17,12 @@ public final class GpsSettings {
     public final int timeoutSeconds;
     public final boolean onlyWhenMoving;
     public final int heartbeatMinutes;
+    /** 轨迹点的记录距离（米），见 {@link TrackFilter}。 */
+    public final int trackDistanceMeters;
 
     GpsSettings(boolean enabled, int intervalSeconds, boolean keepFix, int accuracyMeters,
-                int retrySeconds, int timeoutSeconds, boolean onlyWhenMoving, int heartbeatMinutes) {
+                int retrySeconds, int timeoutSeconds, boolean onlyWhenMoving, int heartbeatMinutes,
+                int trackDistanceMeters) {
         this.enabled = enabled;
         this.intervalSeconds = GpsTrackingPolicy.clampInterval(intervalSeconds);
         this.keepFix = keepFix;
@@ -28,6 +31,7 @@ public final class GpsSettings {
         this.timeoutSeconds = GpsTrackingPolicy.clampTimeout(timeoutSeconds);
         this.onlyWhenMoving = onlyWhenMoving;
         this.heartbeatMinutes = GpsTrackingPolicy.clampHeartbeat(heartbeatMinutes);
+        this.trackDistanceMeters = GpsTrackingPolicy.clampTrackDistance(trackDistanceMeters);
     }
 
     public static GpsSettings defaults() {
@@ -38,7 +42,8 @@ public final class GpsSettings {
                 ModuleSettings.DEFAULT_GPS_RETRY_SECONDS,
                 ModuleSettings.DEFAULT_GPS_TIMEOUT_SECONDS,
                 ModuleSettings.DEFAULT_GPS_ONLY_WHEN_MOVING,
-                ModuleSettings.DEFAULT_GPS_HEARTBEAT_MINUTES);
+                ModuleSettings.DEFAULT_GPS_HEARTBEAT_MINUTES,
+                ModuleSettings.DEFAULT_GPS_TRACK_DISTANCE_METERS);
     }
 
     /** prefs 为 null（框架不可用）时返回默认值。 */
@@ -53,7 +58,8 @@ public final class GpsSettings {
                 getInt(prefs, ModuleSettings.KEY_GPS_RETRY_SECONDS, d.retrySeconds),
                 getInt(prefs, ModuleSettings.KEY_GPS_TIMEOUT_SECONDS, d.timeoutSeconds),
                 getBoolean(prefs, ModuleSettings.KEY_GPS_ONLY_WHEN_MOVING, d.onlyWhenMoving),
-                getInt(prefs, ModuleSettings.KEY_GPS_HEARTBEAT_MINUTES, d.heartbeatMinutes));
+                getInt(prefs, ModuleSettings.KEY_GPS_HEARTBEAT_MINUTES, d.heartbeatMinutes),
+                getInt(prefs, ModuleSettings.KEY_GPS_TRACK_DISTANCE_METERS, d.trackDistanceMeters));
     }
 
     /**
@@ -63,7 +69,7 @@ public final class GpsSettings {
     public String signature() {
         return (enabled ? 1 : 0) + "|" + intervalSeconds + "|" + (keepFix ? 1 : 0) + "|"
                 + accuracyMeters + "|" + retrySeconds + "|" + timeoutSeconds + "|"
-                + (onlyWhenMoving ? 1 : 0) + "|" + heartbeatMinutes;
+                + (onlyWhenMoving ? 1 : 0) + "|" + heartbeatMinutes + "|" + trackDistanceMeters;
     }
 
     @Override

@@ -40,6 +40,10 @@ public final class GpsTrackingPolicy {
         return clamp(minutes, 0, ModuleSettings.MAX_GPS_HEARTBEAT_MINUTES);
     }
 
+    public static int clampTrackDistance(int meters) {
+        return clamp(meters, 0, ModuleSettings.MAX_GPS_TRACK_DISTANCE_METERS);
+    }
+
     static int clamp(int value, int min, int max) {
         return Math.max(min, Math.min(max, value));
     }

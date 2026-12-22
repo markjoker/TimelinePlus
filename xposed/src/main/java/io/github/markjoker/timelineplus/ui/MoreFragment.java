@@ -118,7 +118,8 @@ public class MoreFragment extends TabFragment {
         });
 
         launcherIcon = SettingRow.addSwitch(view.findViewById(R.id.more_rows_app),
-                R.string.more_launcher_title, R.string.more_launcher_summary);
+                R.string.more_launcher_title, R.string.more_launcher_summary)
+                .icon(R.drawable.ic_row_launcher, Accent.GREEN);
         syncing = true;
         launcherIcon.toggle.setChecked(LauncherIcon.isShown(requireContext()));
         launcherIcon.toggle.jumpDrawablesToCurrentState();

@@ -1,14 +1,14 @@
 package io.github.markjoker.timelineplus.ui;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
-import android.text.format.DateFormat;
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.GridLayout;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -18,23 +18,16 @@ import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
 
-import java.time.LocalDate;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
-import java.util.Collections;
-import java.util.List;
-import java.util.Locale;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-
+import io.github.libxposed.service.XposedService;
 import io.github.markjoker.timelineplus.R;
-import io.github.markjoker.timelineplus.history.HistoryDb;
 
 /**
- * 概览：参考 GPSLogger 主页面，显示 GPS 打点的运行状态、最近一次定位、本次运行统计和运行环境。
- * 数据来自 GMS 进程（见 {@link GpsStatusClient}），页面可见时每 2 秒刷新。
+ * 状态：模块是否生效，以及参考 GPSLogger 主页面的 GPS 打点运行状态、最近一次定位、本次运行统计和运行环境。
+ * 只显示，开关都在「设置」。GPS 数据来自 GMS 进程（见 {@link GpsStatusClient}），页面可见时每 2 秒刷新。
  */
 public class OverviewFragment extends TabFragment {
+    private static final String TAG = "TimelinePlus";
+
     private MaterialCardView stateCard;
     private TextView stateTitle;
     private TextView stateSummary;
@@ -44,25 +37,11 @@ public class OverviewFragment extends TabFragment {
     private TextView sessionDuration, cycles, results, distance, gpsOn, ttff, next, lastResult;
     private TextView motion, motionLast, alarm, provider, settingsSync;
 
-    // 每日移动
-    private View dailyPrev;
-    private View dailyNext;
-    private TextView dailyDate;
-    private TextView dailyTotal;
-    private TextView dailyGps;
-    private TextView dailyEmpty;
-    private DailyMovementChart dailyChart;
-    private final ExecutorService io = Executors.newSingleThreadExecutor();
-    private final Handler main = new Handler(Looper.getMainLooper());
-    private final ZoneId zone = ZoneId.systemDefault();
-    private LocalDate shownDay = LocalDate.now(zone);
-    /** 显示的是今天时，跨过午夜自动跟到新的一天。 */
-    private boolean followToday = true;
-    private List<HistoryDb.Row> rows = Collections.emptyList();
-    private LocalDate rowsDay;
-    private long earliestStart = -1;
-    private long lastLiveStart = -1;
-    private long lastLoadAt;
+    // 模块状态
+    private MaterialCardView statusCard;
+    private ImageView statusIcon;
+    private TextView statusTitle;
+    private TextView statusSummary;
 
     @Nullable
     @Override
@@ -73,17 +52,10 @@ public class OverviewFragment extends TabFragment {
 
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
-        dailyPrev = view.findViewById(R.id.daily_prev);
-        dailyNext = view.findViewById(R.id.daily_next);
-        dailyDate = view.findViewById(R.id.daily_date);
-        dailyTotal = view.findViewById(R.id.daily_total);
-        dailyGps = view.findViewById(R.id.daily_gps);
-        dailyEmpty = view.findViewById(R.id.daily_empty);
-        dailyChart = view.findViewById(R.id.daily_chart);
-        dailyPrev.setOnClickListener(v -> changeDay(-1));
-        dailyNext.setOnClickListener(v -> changeDay(1));
-        dailyChart.setOnSwipeListener(this::changeDay);
-
+        statusCard = view.findViewById(R.id.status_card);
+        statusIcon = view.findViewById(R.id.status_icon);
+        statusTitle = view.findViewById(R.id.status_title);
+        statusSummary = view.findViewById(R.id.status_summary);
         stateCard = view.findViewById(R.id.ov_state_card);
         stateTitle = view.findViewById(R.id.ov_state_title);
         stateSummary = view.findViewById(R.id.ov_state_summary);
@@ -133,112 +105,42 @@ public class OverviewFragment extends TabFragment {
 
     @Override
     void onModuleChanged() {
+        showModuleStatus(host().service(), host().prefs() != null);
         onGpsStatus();
     }
 
-    @Override
-    public void onResume() {
-        super.onResume();
-        loadDay();
-    }
-
-    @Override
-    public void onHiddenChanged(boolean hidden) {
-        super.onHiddenChanged(hidden);
-        if (!hidden && hasView()) loadDay();
-    }
-
-    @Override
-    public void onDestroy() {
-        io.shutdownNow();
-        super.onDestroy();
-    }
-
-    // ---- 每日移动 ----
-
-    private void changeDay(int delta) {
-        LocalDate today = LocalDate.now(zone);
-        LocalDate target = shownDay.plusDays(delta);
-        if (target.isAfter(today)) return;
-        if (delta < 0 && (earliestStart < 0 || earliestStart >= DayData.dayStartSeconds(shownDay, zone))) return;
-        shownDay = target;
-        followToday = target.equals(today);
-        renderDaily();
-        loadDay();
-    }
-
-    /** 在后台读这一天的数据和最早记录的时间，读完再画。 */
-    private void loadDay() {
-        if (io.isShutdown() || getContext() == null) return;
-        final LocalDate day = shownDay;
-        final Context app = requireContext().getApplicationContext();
-        lastLoadAt = System.currentTimeMillis();
-        io.execute(() -> {
-            List<HistoryDb.Row> r;
-            long earliest;
-            try {
-                HistoryDb db = HistoryDb.get(app);
-                r = db.range(DayData.dayStartSeconds(day, zone), DayData.dayStartSeconds(day.plusDays(1), zone));
-                earliest = db.earliestStart();
-            } catch (RuntimeException e) {
-                r = Collections.emptyList();
-                earliest = -1;
-            }
-            final List<HistoryDb.Row> loaded = r;
-            final long first = earliest;
-            main.post(() -> {
-                if (!hasView() || !day.equals(shownDay)) return;
-                rows = loaded;
-                rowsDay = day;
-                earliestStart = first;
-                renderDaily();
-            });
-        });
-    }
-
-    private void renderDaily() {
-        Context c = getContext();
-        if (c == null) return;
-        LocalDate today = LocalDate.now(zone);
-        dailyDate.setText(dayTitle(c, shownDay, today));
-        dailyNext.setEnabled(shownDay.isBefore(today));
-        dailyPrev.setEnabled(earliestStart >= 0 && earliestStart < DayData.dayStartSeconds(shownDay, zone));
-        List<HistoryDb.Row> r = shownDay.equals(rowsDay) ? rows : Collections.emptyList();
-        GpsStatus s = host().gpsStatus();
-        long liveStart = s != null ? s.bucketStart : -1;
-        DayData d = DayData.build(shownDay, zone, r, System.currentTimeMillis() / 1000, liveStart,
-                s != null ? s.bucketDistanceM : 0, s != null ? s.bucketGpsOnMs : 0);
-        dailyChart.setData(d, zone);
-        dailyTotal.setText(Formats.distance(c, d.totalDistance()));
-        dailyGps.setText(c.getString(R.string.daily_gps_on, Formats.duration(c, d.totalGpsOnSeconds() * 1000L)));
-        dailyEmpty.setVisibility(d.isEmpty() ? View.VISIBLE : View.GONE);
-    }
-
-    private static String dayTitle(Context c, LocalDate day, LocalDate today) {
-        Locale locale = Locale.getDefault();
-        String date = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "MMMdEEE"), locale)
-                .format(day);
-        if (day.equals(today)) return c.getString(R.string.daily_today, date);
-        if (day.equals(today.minusDays(1))) return c.getString(R.string.daily_yesterday, date);
-        return date;
-    }
-
-    /** 状态更新时：跨午夜跟到新的一天；一格结束（已经交给数据库）或隔一分钟重新读一次。 */
-    private void updateDailyFromStatus(GpsStatus s) {
-        LocalDate today = LocalDate.now(zone);
-        if (followToday && !today.equals(shownDay)) {
-            shownDay = today;
-            loadDay();
-            return;
+    /** 模块状态卡片：已生效用成功色容器，未生效用 errorContainer。 */
+    private void showModuleStatus(XposedService service, boolean active) {
+        int container;
+        int onContainer;
+        if (active) {
+            container = requireContext().getColor(R.color.status_success_container);
+            onContainer = requireContext().getColor(R.color.status_on_success_container);
+            statusIcon.setImageResource(R.drawable.ic_status_active);
+            statusTitle.setText(R.string.settings_status_active_title);
+            statusSummary.setText(describeFramework(service));
+        } else {
+            container = MaterialColors.getColor(statusCard, com.google.android.material.R.attr.colorErrorContainer);
+            onContainer = MaterialColors.getColor(statusCard, com.google.android.material.R.attr.colorOnErrorContainer);
+            statusIcon.setImageResource(R.drawable.ic_status_failed);
+            statusTitle.setText(R.string.settings_status_inactive_title);
+            statusSummary.setText(R.string.settings_module_inactive);
         }
-        long liveStart = s != null ? s.bucketStart : -1;
-        boolean bucketRolled = liveStart != lastLiveStart && lastLiveStart != -1;
-        lastLiveStart = liveStart;
-        if (shownDay.equals(today) && (bucketRolled || System.currentTimeMillis() - lastLoadAt > 60_000)) {
-            // 上一格刚结束时 GMS 可能还没交到数据库，稍等再读
-            main.postDelayed(this::loadDay, bucketRolled ? 3000 : 0);
+        statusCard.setCardBackgroundColor(container);
+        statusIcon.setImageTintList(ColorStateList.valueOf(onContainer));
+        statusTitle.setTextColor(onContainer);
+        statusSummary.setTextColor(onContainer);
+    }
+
+    private String describeFramework(XposedService service) {
+        if (service == null) return "";
+        try {
+            return getString(R.string.settings_status_active_summary,
+                    service.getFrameworkName(), service.getFrameworkVersion(), service.getApiVersion());
+        } catch (RuntimeException e) {
+            Log.w(TAG, "query framework info failed", e);
+            return "";
         }
-        renderDaily();
     }
 
     @Override
@@ -250,7 +152,6 @@ public class OverviewFragment extends TabFragment {
         applyTone(t.tone);
 
         GpsStatus s = host().gpsStatus();
-        updateDailyFromStatus(s);
         progress.setVisibility(s != null && s.gpsOn() ? View.VISIBLE : View.GONE);
         String none = c.getString(R.string.value_none);
         if (s == null) {

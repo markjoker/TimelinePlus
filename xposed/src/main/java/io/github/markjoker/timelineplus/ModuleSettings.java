@@ -72,11 +72,19 @@ public final class ModuleSettings {
     public static final int DEFAULT_GPS_HEARTBEAT_MINUTES = 0;
     public static final int MAX_GPS_HEARTBEAT_MINUTES = 1440;
 
+    /**
+     * 轨迹点的记录距离（米）：离上一个记录点不到这么远就不记新点。
+     * 实际阈值不小于本点的精度，避免静止时的漂移被记成移动。0 表示只按精度过滤。
+     */
+    public static final String KEY_GPS_TRACK_DISTANCE_METERS = "gps_track_distance_meters";
+    public static final int DEFAULT_GPS_TRACK_DISTANCE_METERS = 10;
+    public static final int MAX_GPS_TRACK_DISTANCE_METERS = 1000;
+
     /** GPS 打点的全部键，恢复默认设置时逐个删除。 */
     public static final String[] GPS_KEYS = {
             KEY_GPS_INTERVAL_SECONDS, KEY_GPS_KEEP_FIX, KEY_GPS_ACCURACY_METERS,
             KEY_GPS_RETRY_SECONDS, KEY_GPS_TIMEOUT_SECONDS, KEY_GPS_ONLY_WHEN_MOVING,
-            KEY_GPS_HEARTBEAT_MINUTES,
+            KEY_GPS_HEARTBEAT_MINUTES, KEY_GPS_TRACK_DISTANCE_METERS,
     };
 
     private ModuleSettings() {

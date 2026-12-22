@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 时间轴面板收起时露出的高度：拖动条、日期和当天汇总 -->
+    <dimen name="timeline_peek_height">148dp</dimen>
+</resources>

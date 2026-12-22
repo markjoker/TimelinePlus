@@ -51,10 +51,7 @@ abstract class TabFragment extends Fragment {
         super.onViewCreated(view, savedInstanceState);
         scroll = view.findViewById(R.id.scroll);
         int inset = host().bottomInset();
-        if (scroll != null && inset > 0) {
-            scroll.setPadding(scroll.getPaddingLeft(), scroll.getPaddingTop(),
-                    scroll.getPaddingRight(), inset);
-        }
+        if (inset > 0) applyBottomInset(inset);
         onModuleChanged();
         onGpsStatus();
     }
@@ -63,6 +60,13 @@ abstract class TabFragment extends Fragment {
     public void onDestroyView() {
         scroll = null;
         super.onDestroyView();
+    }
+
+    /** 底部导航栏盖住了多高：默认给滚动容器留出同样的底部空白。 */
+    void applyBottomInset(int inset) {
+        if (scroll != null) {
+            scroll.setPadding(scroll.getPaddingLeft(), scroll.getPaddingTop(), scroll.getPaddingRight(), inset);
+        }
     }
 
     /** 滚动容器，用于顶栏抬升和底部留白。 */

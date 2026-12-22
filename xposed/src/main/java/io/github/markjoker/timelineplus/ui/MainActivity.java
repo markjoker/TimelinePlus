@@ -24,7 +24,7 @@ import io.github.markjoker.timelineplus.R;
 /**
  * 模块设置页。由 LSPosed / Vector 的「模块设置」入口或桌面图标打开。
  *
- * 底部是 M3 底部导航栏，四个 Tab：首页、概览、GPS 设置、更多。
+ * 底部是 M3 底部导航栏，四个 Tab：轨迹（地图时间轴和移动图）、状态、设置、更多。
  * 设置保存在框架的 Remote Preferences 里（{@link XposedService#getRemotePreferences}），
  * hook 进程只读。GPS 状态在页面可见期间向 GMS 进程轮询。
  */
@@ -33,10 +33,10 @@ public class MainActivity extends AppCompatActivity
     private static final String TAG = "TimelinePlus";
     private static final String STATE_TAB = "tab";
 
-    private static final int[] NAV_IDS = {R.id.nav_home, R.id.nav_overview, R.id.nav_settings, R.id.nav_more};
-    private static final int[] NAV_LABELS = {R.string.nav_home, R.string.nav_overview,
+    private static final int[] NAV_IDS = {R.id.nav_track, R.id.nav_status, R.id.nav_settings, R.id.nav_more};
+    private static final int[] NAV_LABELS = {R.string.nav_track, R.string.nav_status,
             R.string.nav_settings, R.string.nav_more};
-    private static final String[] TAGS = {"home", "overview", "settings", "more"};
+    private static final String[] TAGS = {"track", "status", "settings", "more"};
 
     private View coordinator;
     private AppBarLayout appBar;
@@ -66,7 +66,7 @@ public class MainActivity extends AppCompatActivity
         FragmentManager fm = getSupportFragmentManager();
         if (savedInstanceState == null) {
             FragmentTransaction tx = fm.beginTransaction();
-            Fragment[] tabs = {new HomeFragment(), new OverviewFragment(),
+            Fragment[] tabs = {new TrackFragment(), new OverviewFragment(),
                     new GpsSettingsFragment(), new MoreFragment()};
             for (int i = 0; i < tabs.length; i++) {
                 tx.add(R.id.fragment_container, tabs[i], TAGS[i]);
@@ -156,11 +156,8 @@ public class MainActivity extends AppCompatActivity
 
     private void applyBottomInsets() {
         for (Fragment f : getSupportFragmentManager().getFragments()) {
-            if (!(f instanceof TabFragment)) continue;
-            NestedScrollView scroll = ((TabFragment) f).scrollView();
-            if (scroll != null) {
-                scroll.setPadding(scroll.getPaddingLeft(), scroll.getPaddingTop(),
-                        scroll.getPaddingRight(), bottomInset);
+            if (f instanceof TabFragment && ((TabFragment) f).hasView()) {
+                ((TabFragment) f).applyBottomInset(bottomInset);
             }
         }
     }

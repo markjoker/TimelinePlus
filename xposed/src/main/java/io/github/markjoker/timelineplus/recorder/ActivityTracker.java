@@ -7,6 +7,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
+import android.os.SystemClock;
 import android.util.Log;
 
 import androidx.core.content.ContextCompat;
@@ -27,6 +28,12 @@ public final class ActivityTracker {
     private static final String TAG = "TimelinePlus";
     /** 希望的结果间隔：移动时大约每半分钟一次，Google Play 服务可能更快或更慢。 */
     private static final long INTERVAL_MS = 30_000L;
+    /** 移动中这么久没有新结果就重新订阅；和时间轴里一次结果的有效期相同。 */
+    static final long STALE_MS = 3 * 60_000L;
+
+    /** 最近一次收到结果、最近一次订阅的时间（elapsedRealtime）。只在主线程读写。 */
+    private static long lastResultAt;
+    private static long lastSubscribeAt;
     /** Android 10 以前，活动识别权限由 Google Play 服务定义。 */
     private static final String LEGACY_PERMISSION = "com.google.android.gms.permission.ACTIVITY_RECOGNITION";
 
@@ -69,12 +76,31 @@ public final class ActivityTracker {
             stop(c);
             return;
         }
+        lastSubscribeAt = SystemClock.elapsedRealtime();
         try {
             ActivityRecognition.getClient(c).requestActivityUpdates(INTERVAL_MS, pendingIntent(c))
                     .addOnFailureListener(e -> Log.w(TAG, "activity: subscribe failed", e));
         } catch (RuntimeException e) {
             Log.w(TAG, "activity: subscribe failed", e);
         }
+    }
+
+    /** 收到了一次结果。主线程调用。 */
+    static void onResult() {
+        lastResultAt = SystemClock.elapsedRealtime();
+    }
+
+    /**
+     * 存下新轨迹点时调用（主线程）。静止时熄屏后 Google Play 服务会降低识别频率，之后开始移动也可能迟迟
+     * 不恢复（实测跑步 50 多分钟只来了一次结果），所以太久没有结果时重新订阅。
+     */
+    static void refreshIfStale(Context c) {
+        if (isStale(SystemClock.elapsedRealtime(), lastResultAt, lastSubscribeAt) && usable(c)) sync(c);
+    }
+
+    /** 最近的结果和最近的订阅都超过 {@link #STALE_MS}：重新订阅后也要等这么久才再试。 */
+    static boolean isStale(long now, long lastResultAt, long lastSubscribeAt) {
+        return now - Math.max(lastResultAt, lastSubscribeAt) >= STALE_MS;
     }
 
     /** 退订。记录服务停下时调用；没订阅过也没关系。 */

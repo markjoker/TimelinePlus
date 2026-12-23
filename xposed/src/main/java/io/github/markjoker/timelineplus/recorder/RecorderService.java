@@ -118,6 +118,10 @@ public class RecorderService extends Service implements Recorder.Listener {
 
     @Override
     public void onProgress() {
+        // 在主线程做，和 onDestroy 里的退订不会交错
+        main.post(() -> {
+            if (recorder != null) ActivityTracker.refreshIfStale(this);
+        });
         long now = SystemClock.elapsedRealtime();
         if (now - lastProgressAt < PROGRESS_REFRESH_MS) return;
         lastProgressAt = now;

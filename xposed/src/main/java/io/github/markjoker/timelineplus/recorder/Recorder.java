@@ -124,6 +124,7 @@ public final class Recorder {
     private long firstFixAt;
     /** 本轮第一个卫星定位的时间，用于首次定位用时。 */
     private long firstSatFixAt;
+    /** 上一轮开始的时间；持续定位转入静止时改成停下的时间，静止心跳从这里算。 */
     private long lastCycleStart;
 
     // 最近一次定位
@@ -463,6 +464,8 @@ public final class Recorder {
         if (!STATE_STILL.equals(state)) {
             log("no motion in the last %d rounds, GPS paused", motionMisses);
         }
+        // 持续定位可能已经开了很久：心跳从停下时算，否则移动超过一个心跳间隔后，刚停下就会马上再开一次 GPS
+        if (gpsOn) lastCycleStart = now();
         stopGps();
         heartbeat = false;
         // 静止时挂着传感器等移动，同时定期重挂并检查心跳

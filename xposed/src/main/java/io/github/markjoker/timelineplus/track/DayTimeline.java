@@ -11,6 +11,7 @@ import java.util.List;
  * 停留：从某个点开始，之后的点都在 {@link #STAY_RADIUS_METERS} 以内，且持续不少于
  * {@link #STAY_MILLIS}（参考 Li 等人的停留点检测）；但这段时间里一直在走的（绕池塘一圈）不算。静止时 GPS 会暂停，中间没有点，
  * 这段空白前后两点离得近，同样算停留。两次停留之间只移动了不到 {@link #MERGE_STAY_METERS}，合成一次。
+ * 活动识别认出的走动不并进停留，见 {@link #cutOutings}。
  *
  * 路程：停留之间的点。两点间隔超过断开阈值的地方（地铁、隧道）是一段「未记录」，只连一条虚线，
  * 不计距离。有点的部分分出步行、跑步、骑行、乘车：先逐段判断，再把不到
@@ -30,6 +31,10 @@ public final class DayTimeline {
     /** 一步的速度不低于这个（约 1.8 km/h，慢走也够）算在走，见 {@link #keepsMoving}。 */
     static final double MOVING_MPS = 0.5;
     public static final long MIN_PIECE_MILLIS = 3 * 60_000L;
+    /** 走动里慢下来、没有识别结果的部分不超过这么久，仍算同一次走动。 */
+    static final long OUTING_PAUSE_MILLIS = 90_000L;
+    /** 走动和停留重叠不到这么久时不切，只是到达或离开时的几步。 */
+    static final long OUTING_MIN_OVERLAP_MILLIS = 90_000L;
 
     /** 速度分界（米/秒）：步行 &lt; 2.2（约 8 km/h）≤ 跑步 &lt; 3.4（约 12 km/h）≤ 骑行 &lt; 6.9（约 25 km/h）≤ 乘车。 */
     static final double RUN_MPS = 2.2;
@@ -118,7 +123,8 @@ public final class DayTimeline {
     public static DayTimeline build(List<TrackPoint> points, List<ActivitySample> activities, long gapMillis) {
         List<TrackPoint> p = Collections.unmodifiableList(new ArrayList<>(points));
         List<ActivitySample> acts = activities;
-        List<int[]> stays = mergeStays(p, findStays(p, gapMillis), gapMillis);
+        List<int[]> stays = cutOutings(p, mergeStays(p, findStays(p, gapMillis), gapMillis),
+                findOutings(p, acts, gapMillis));
         List<Segment> out = new ArrayList<>();
         int prevEnd = 0;
         for (int[] s : stays) {
@@ -156,6 +162,8 @@ public final class DayTimeline {
                     i = j;
                     continue;
                 }
+                // 这一组因为后面一直在走而不算：开头那段 GPS 静止暂停的空白（两端离得近）仍是在这里待着
+                if (p.get(i + 1).timeMillis - p.get(i).timeMillis > gapMillis) out.add(new int[]{i, i + 1});
             }
             i++;
         }
@@ -204,6 +212,87 @@ public final class DayTimeline {
             out.add(new int[]{s[0], s[1]});
         }
         return out;
+    }
+
+    /**
+     * 活动识别认出的走动（走、跑、骑车）：每一步 GPS 也确实在动，前后不少于 {@link #MIN_PIECE_MILLIS}，
+     * 其中一半以上的时间在动。没有识别结果时返回空，停留只按距离划分。
+     */
+    static List<int[]> findOutings(List<TrackPoint> p, List<ActivitySample> acts, long gapMillis) {
+        List<int[]> out = new ArrayList<>();
+        int first = -1;
+        int last = -1;
+        long moving = 0;
+        for (int k = 0; k < p.size() - 1; k++) {
+            if (first >= 0 && (!TrackSegments.sameSegment(p.get(k), p.get(k + 1), gapMillis)
+                    || p.get(k + 1).timeMillis - p.get(last).timeMillis > OUTING_PAUSE_MILLIS)) {
+                addOuting(p, first, last, moving, out);
+                first = -1;
+            }
+            if (speed(p.get(k), p.get(k + 1), gapMillis) < MOVING_MPS
+                    || !isSelfPowered(activityAt(acts, midTime(p, k)))) continue;
+            if (first < 0) {
+                first = k;
+                moving = 0;
+            }
+            last = k + 1;
+            moving += p.get(k + 1).timeMillis - p.get(k).timeMillis;
+        }
+        if (first >= 0) addOuting(p, first, last, moving, out);
+        return out;
+    }
+
+    private static void addOuting(List<TrackPoint> p, int first, int last, long moving, List<int[]> out) {
+        long ms = p.get(last).timeMillis - p.get(first).timeMillis;
+        if (ms >= MIN_PIECE_MILLIS && moving * 2 >= ms) out.add(new int[]{first, last});
+    }
+
+    private static boolean isSelfPowered(ActivitySample a) {
+        if (a == null) return false;
+        switch (a.type) {
+            case FOOT:
+            case WALK:
+            case RUN:
+            case CYCLE: return true;
+            default: return false;
+        }
+    }
+
+    /**
+     * 从停留里切掉走动：在家附近 100 米内走一圈再回来，光看距离会整个并进停留。走动要离开停留中心
+     * {@link #STAY_TRIM_METERS} 以上才切，在屋里走来走去的不切。切剩的部分不够 {@link #STAY_MILLIS} 的不算停留。
+     */
+    private static List<int[]> cutOutings(List<TrackPoint> p, List<int[]> stays, List<int[]> outings) {
+        List<int[]> out = new ArrayList<>();
+        for (int[] s : stays) {
+            double[] c = center(p, s[0], s[1]);
+            int start = s[0];
+            boolean cut = false;
+            for (int[] o : outings) {
+                int a = Math.max(o[0], s[0]);
+                int b = Math.min(o[1], s[1]);
+                if (b <= a || p.get(b).timeMillis - p.get(a).timeMillis < OUTING_MIN_OVERLAP_MILLIS
+                        || !leaves(p, a, b, c)) continue;
+                addIfLong(p, start, a, out);
+                start = b;
+                cut = true;
+            }
+            if (cut) {
+                addIfLong(p, start, s[1], out);
+            } else {
+                out.add(s);
+            }
+        }
+        return out;
+    }
+
+    private static boolean leaves(List<TrackPoint> p, int first, int last, double[] center) {
+        for (int k = first; k <= last; k++) if (awayFrom(p.get(k), center)) return true;
+        return false;
+    }
+
+    private static void addIfLong(List<TrackPoint> p, int first, int last, List<int[]> out) {
+        if (p.get(last).timeMillis - p.get(first).timeMillis >= STAY_MILLIS) out.add(new int[]{first, last});
     }
 
     private static Segment stay(List<TrackPoint> p, int first, int last) {
@@ -356,7 +445,8 @@ public final class DayTimeline {
 
     /**
      * t 时刻的活动识别结果：取 t 之前最近、不超过 {@link #ACTIVITY_MAX_AGE_MILLIS} 的一次；
-     * 没有时取 t 之后一分钟内的一次（刚开始移动时，第一次结果可能晚一点到）。可能性太低的不用。
+     * 没有时取 t 之后一分钟内的一次（刚开始移动时，第一次结果可能晚一点到）。可能性太低的跳过，
+     * 不让一次「不知道」盖住前面可信的结果。
      */
     static ActivitySample activityAt(List<ActivitySample> acts, long t) {
         if (acts == null || acts.isEmpty()) return null;
@@ -372,12 +462,13 @@ public final class DayTimeline {
                 hi = mid - 1;
             }
         }
-        ActivitySample a = before >= 0 ? acts.get(before) : null;
-        if (a == null || t - a.timeMillis > ACTIVITY_MAX_AGE_MILLIS) {
-            int after = before + 1;
-            a = after < acts.size() && acts.get(after).timeMillis - t <= 60_000L ? acts.get(after) : null;
+        for (int i = before; i >= 0 && t - acts.get(i).timeMillis <= ACTIVITY_MAX_AGE_MILLIS; i--) {
+            if (acts.get(i).confidence >= ACTIVITY_MIN_CONFIDENCE) return acts.get(i);
         }
-        return a != null && a.confidence >= ACTIVITY_MIN_CONFIDENCE ? a : null;
+        for (int i = before + 1; i < acts.size() && acts.get(i).timeMillis - t <= 60_000L; i++) {
+            if (acts.get(i).confidence >= ACTIVITY_MIN_CONFIDENCE) return acts.get(i);
+        }
+        return null;
     }
 
     /** first..last 里有活动识别结果（不算静止）覆盖的时长。 */

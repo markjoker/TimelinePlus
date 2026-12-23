@@ -24,6 +24,7 @@ public class ActivityReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         if (!ACTION.equals(intent.getAction()) || !ActivityRecognitionResult.hasResult(intent)) return;
+        ActivityTracker.onResult();
         ActivityRecognitionResult result = ActivityRecognitionResult.extractResult(intent);
         ActivitySample sample = result != null ? toSample(result) : null;
         if (sample == null) return;

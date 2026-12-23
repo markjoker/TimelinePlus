@@ -237,4 +237,62 @@ public class DayTimelineTest {
         assertEquals(ActivitySample.Type.WALK, DayTimeline.activityAt(a, T0 - 30_000L).type);
         assertEquals(null, DayTimeline.activityAt(Collections.emptyList(), T0));
     }
+
+    @Test
+    public void unsureSampleDoesNotHideAConfidentOne() {
+        List<ActivitySample> a = List.of(new ActivitySample(T0, ActivitySample.Type.WALK, 96),
+                new ActivitySample(T0 + 40_000L, ActivitySample.Type.VEHICLE, 10));
+        assertEquals(ActivitySample.Type.WALK, DayTimeline.activityAt(a, T0 + 60_000L).type);
+    }
+
+    /** 在家 30 分钟，出门往北走 80 米再走回来（约 4 分钟），再在家待到 2 小时。 */
+    private static Track shortOuting() {
+        return new Track().at(0, 0).at(30, 0)
+                .move(0.7, 120, 15).move(-0.7, 120, 15)
+                .at(120, 0);
+    }
+
+    @Test
+    public void recognizedWalkNearHomeIsCutOutOfTheStay() {
+        DayTimeline d = DayTimeline.build(shortOuting().points, acts(30, 34, ActivitySample.Type.WALK, 96), GAP);
+        assertEquals(List.of(Kind.STAY, Kind.WALK, Kind.STAY), kinds(d));
+        Segment walk = d.segments.get(1);
+        assertEquals(T0 + 30 * 60_000L, walk.startMillis);
+        assertEquals(T0 + 34 * 60_000L, walk.endMillis);
+        assertEquals(168, walk.meters, 5);
+    }
+
+    @Test
+    public void walkNearHomeStaysInTheStayWithoutRecognition() {
+        assertEquals(List.of(Kind.STAY), kinds(shortOuting().points, Collections.emptyList()));
+        assertEquals(List.of(Kind.STAY), kinds(shortOuting().points, acts(30, 34, ActivitySample.Type.STILL, 96)));
+    }
+
+    @Test
+    public void stillGapBeforeALongWalkNearbyIsAStay() {
+        // 在家 30 分钟没有点，然后在 100 米内来回走 8 分钟，再在家待着；没有活动识别
+        Track tr = new Track().at(0, 0).at(30, 0)
+                .move(0.7, 120, 15).move(-0.7, 120, 15).move(0.7, 120, 15).move(-0.7, 120, 15)
+                .at(120, 0);
+        assertEquals(List.of(Kind.STAY, Kind.WALK, Kind.STAY), kinds(tr.points, Collections.emptyList()));
+    }
+
+    @Test
+    public void pacingIndoorsIsNotCutOut() {
+        // 识别成走路，但没离开停留中心 25 米
+        Track tr = new Track().at(0, 0).at(30, 0);
+        for (int i = 0; i < 6; i++) tr.move(0.8, 24, 12).move(-0.8, 24, 12);
+        tr.still(20 * 60, 60);
+        assertEquals(List.of(Kind.STAY), kinds(tr.points, acts(30, 35, ActivitySample.Type.WALK, 96)));
+    }
+
+    @Test
+    public void recognizedWalkBetweenRunsIsKept() {
+        Track tr = new Track().at(0, 0).move(3, 20 * 60, 15).move(1.8, 195, 15).move(3, 5 * 60, 15);
+        List<ActivitySample> a = new ArrayList<>(acts(0, 19, ActivitySample.Type.RUN, 98));
+        a.addAll(acts(20, 23, ActivitySample.Type.WALK, 96));
+        a.add(new ActivitySample(T0 + (20 * 60 + 195) * 1000L, ActivitySample.Type.RUN, 98));
+        a.addAll(acts(24, 28, ActivitySample.Type.RUN, 98));
+        assertEquals(List.of(Kind.RUN, Kind.WALK, Kind.RUN), kinds(tr.points, a));
+    }
 }

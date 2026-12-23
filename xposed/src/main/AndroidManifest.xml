@@ -68,10 +68,12 @@
             </intent-filter>
         </receiver>
 
-        <!-- 设置页：从 LSPosed / Vector 的「模块设置」进入 -->
+        <!-- 设置页：从 LSPosed / Vector 的「模块设置」进入。桌面图标、模块设置和通知都会打开它，
+             singleTask 保证只有一个页面，否则从不同入口打开会叠出第二个，按返回又回到本应用 -->
         <activity
             android:name=".ui.MainActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

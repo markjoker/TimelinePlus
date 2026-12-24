@@ -4,16 +4,12 @@ android-gradle-plugin = "9.5.3"
 libxposed-api = "102.0.0"
 libxposed-service = "102.0.0"
 material = "1.14.0"
-amap-map3d = "10.0.600"
-play-services-location = "21.3.0"
 junit = "4.13.2"
 
 [libraries]
 libxposed-api = { module = "io.github.libxposed:api", version.ref = "libxposed-api" }
 libxposed-service = { module = "io.github.libxposed:service", version.ref = "libxposed-service" }
 material = { module = "com.google.android.material:material", version.ref = "material" }
-amap-map3d = { module = "com.amap.api:3dmap", version.ref = "amap-map3d" }
-play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "play-services-location" }
 junit = { module = "junit:junit", version.ref = "junit" }
 
 [plugins]

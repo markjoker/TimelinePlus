@@ -20,22 +20,16 @@ abstract class TabFragment extends Fragment {
 
     /** MainActivity 提供给各 Tab 的能力。 */
     interface Host {
-        /** 框架的 Remote Preferences（地图相关设置）；模块未启用时为 null。 */
+        /** 框架的 Remote Preferences；模块未启用时为 null。 */
         SharedPreferences prefs();
-
-        /** 轨迹记录的设置（应用自己的 SharedPreferences），总是可用。 */
-        SharedPreferences recorderPrefs();
 
         XposedService service();
 
-        /** 记录服务最近一次状态；还没查到或服务没在运行时为 null。 */
+        /** 最近一次 GPS 状态；还没收到或连不上为 null。 */
         GpsStatus gpsStatus();
 
-        /** 已经查过，记录服务没在运行。 */
-        boolean recorderNotRunning();
-
-        /** 按设置启动或停止记录服务，并尽快刷新状态。 */
-        void syncRecorder();
+        /** 等待超时仍没有收到 GMS 的回复。 */
+        boolean gpsStatusTimedOut();
 
         /** 设置刚改过，尽快刷新一次状态。 */
         void refreshGpsStatus();

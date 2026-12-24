@@ -32,8 +32,6 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v6
       - name: Unit tests, lint, debug and release builds
-        env:
-          AMAP_API_KEY: ${{ secrets.AMAP_API_KEY }}
         run: ./gradlew :xposed:testDebugUnitTest :xposed:lintDebug :xposed:assembleDebug :xposed:assembleRelease
       - name: Keep reports
         if: always()
@@ -77,7 +75,6 @@ jobs:
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
           REQUIRE_RELEASE_SIGNING: "true"
-          AMAP_API_KEY: ${{ secrets.AMAP_API_KEY }}
         run: ./gradlew :xposed:assembleRelease
       - name: Check signing certificate
         env:

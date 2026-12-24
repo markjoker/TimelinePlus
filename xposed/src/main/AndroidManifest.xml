@@ -1,37 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Timeline Plus：模块入口、作用域和 API 版本见 resources/META-INF/xposed/ -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- 轨迹页的高德地图加载底图需要联网；轨迹点只在本机绘制，模块不会上传 -->
-    <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-    <!-- 轨迹记录：应用自己在前台服务里请求 GPS（只用 GPS_PROVIDER）。
-         精确定位必需；后台定位「始终允许」让服务被系统杀掉重启后、开机自启后也能定位 -->
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
-    <!-- 记录期间的常驻通知 -->
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- 开机和升级后恢复记录 -->
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- 分轮定位的唤醒闹钟：用户允许时用精确闹钟，否则退回非精确的 -->
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <!-- 设置页请求不受电池优化限制，Doze 中分轮闹钟才不会被推迟 -->
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-    <!-- 活动识别（Google Play 服务）：区分步行、跑步、骑行和乘车。Android 10 起是系统的「身体活动」权限，
-         更早的系统用 Google Play 服务定义的权限（安装时授予） -->
-    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
-    <uses-permission android:name="com.google.android.gms.permission.ACTIVITY_RECOGNITION" />
-    <!-- 开显著移动传感器、GPS 不需要额外权限 -->
-
     <queries>
         <!-- 设置页加载已安装地图的类，检查时间轴入口签名能否匹配 -->
         <package android:name="com.google.android.apps.maps" />
+        <!-- 状态页向 GMS 进程查询 GPS 打点状态 -->
+        <package android:name="com.google.android.gms" />
     </queries>
 
-    <!-- 不备份：轨迹是隐私数据，只留在本机 -->
+    <!-- 模块不需要备份：设置在框架的 Remote Preferences 里 -->
     <application
         android:name=".ui.ModuleApp"
         android:allowBackup="false"
@@ -43,32 +20,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.TimelinePlus">
 
-        <!-- 高德地图 Key，在高德控制台绑定了包名和发布版 / 调试版签名的 SHA1。
-             值在构建时注入：本机读 local.properties 的 amap.apiKey，CI 读 AMAP_API_KEY -->
-        <meta-data
-            android:name="com.amap.api.v2.apikey"
-            android:value="${amapApiKey}" />
-
-        <!-- 轨迹记录的前台服务：分轮请求 GPS，把轨迹点直接写进本应用的数据库 -->
-        <service
-            android:name=".recorder.RecorderService"
-            android:exported="false"
-            android:foregroundServiceType="location" />
-        <!-- 开机和应用升级后按设置恢复记录。BOOT_COMPLETED 是系统广播，接收者必须导出 -->
-        <!-- 活动识别结果：只由应用自己的 PendingIntent 送达，不导出 -->
-        <receiver
-            android:name=".recorder.ActivityReceiver"
-            android:exported="false" />
-        <receiver
-            android:name=".recorder.RecorderBootReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-        </receiver>
-
-        <!-- 设置页：从 LSPosed / Vector 的「模块设置」进入。桌面图标、模块设置和通知都会打开它，
+        <!-- 设置页：从 LSPosed / Vector 的「模块设置」进入。桌面图标和模块设置都会打开它，
              singleTask 保证只有一个页面，否则从不同入口打开会叠出第二个，按返回又回到本应用 -->
         <activity
             android:name=".ui.MainActivity"

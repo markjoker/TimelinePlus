@@ -67,25 +67,6 @@
                 android:orientation="vertical" />
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- 后台运行：记录服务依赖的权限和系统设置，缺了的逐项提示 -->
-        <TextView
-            style="@style/TextAppearance.TimelinePlus.SectionHeader"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:accessibilityHeading="true"
-            android:text="@string/set_section_permissions"
-            tools:targetApi="p" />
-        <com.google.android.material.card.MaterialCardView
-            style="?attr/materialCardViewFilledStyle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:cardBackgroundColor="?attr/colorSurfaceContainer">
-            <LinearLayout
-                android:id="@+id/set_rows_permissions"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical" />
-        </com.google.android.material.card.MaterialCardView>
         <TextView
             style="@style/TextAppearance.TimelinePlus.SectionHeader"
             android:layout_width="match_parent"
@@ -144,27 +125,6 @@
 
             <LinearLayout
                 android:id="@+id/set_rows_motion"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical" />
-        </com.google.android.material.card.MaterialCardView>
-
-        <TextView
-            style="@style/TextAppearance.TimelinePlus.SectionHeader"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:accessibilityHeading="true"
-            android:text="@string/set_section_track"
-            tools:targetApi="p" />
-
-        <com.google.android.material.card.MaterialCardView
-            style="?attr/materialCardViewFilledStyle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:cardBackgroundColor="?attr/colorSurfaceContainer">
-
-            <LinearLayout
-                android:id="@+id/set_rows_track"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical" />

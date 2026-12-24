@@ -20,26 +20,22 @@ import com.google.android.material.snackbar.Snackbar;
 import io.github.libxposed.service.XposedService;
 import io.github.markjoker.timelineplus.ModuleSettings;
 import io.github.markjoker.timelineplus.R;
-import io.github.markjoker.timelineplus.recorder.RecorderControl;
-import io.github.markjoker.timelineplus.recorder.RecorderPrefs;
 
 /**
  * 模块设置页。由 LSPosed / Vector 的「模块设置」入口或桌面图标打开。
  *
- * 底部是 M3 底部导航栏，四个 Tab：轨迹（地图时间轴和移动图）、状态、设置、更多。
+ * 底部是 M3 底部导航栏，三个 Tab：状态、设置、更多。
  * 设置保存在框架的 Remote Preferences 里（{@link XposedService#getRemotePreferences}），
- * hook 进程只读。轨迹记录的设置在应用自己的 SharedPreferences 里（{@link RecorderPrefs}），
- * 记录服务的状态在页面可见期间轮询。
+ * hook 进程只读。GPS 状态在页面可见期间向 GMS 进程轮询。
  */
 public class MainActivity extends AppCompatActivity
         implements ModuleApp.ServiceListener, GpsStatusClient.Listener, TabFragment.Host {
     private static final String TAG = "TimelinePlus";
     private static final String STATE_TAB = "tab";
 
-    private static final int[] NAV_IDS = {R.id.nav_track, R.id.nav_status, R.id.nav_settings, R.id.nav_more};
-    private static final int[] NAV_LABELS = {R.string.nav_track, R.string.nav_status,
-            R.string.nav_settings, R.string.nav_more};
-    private static final String[] TAGS = {"track", "status", "settings", "more"};
+    private static final int[] NAV_IDS = {R.id.nav_status, R.id.nav_settings, R.id.nav_more};
+    private static final int[] NAV_LABELS = {R.string.nav_status, R.string.nav_settings, R.string.nav_more};
+    private static final String[] TAGS = {"status", "settings", "more"};
 
     private View coordinator;
     private AppBarLayout appBar;
@@ -51,7 +47,6 @@ public class MainActivity extends AppCompatActivity
 
     private XposedService service;
     private SharedPreferences prefs;
-    private SharedPreferences recorderPrefs;
     private GpsStatusClient gpsClient;
 
     @Override
@@ -65,14 +60,12 @@ public class MainActivity extends AppCompatActivity
         toolbar = findViewById(R.id.toolbar);
         bottomNav = findViewById(R.id.bottom_nav);
         toolbar.setNavigationOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
-        recorderPrefs = RecorderPrefs.get(this);
-        gpsClient = new GpsStatusClient(this);
+        gpsClient = new GpsStatusClient(this, this);
 
         FragmentManager fm = getSupportFragmentManager();
         if (savedInstanceState == null) {
             FragmentTransaction tx = fm.beginTransaction();
-            Fragment[] tabs = {new TrackFragment(), new OverviewFragment(),
-                    new GpsSettingsFragment(), new MoreFragment()};
+            Fragment[] tabs = {new OverviewFragment(), new GpsSettingsFragment(), new MoreFragment()};
             for (int i = 0; i < tabs.length; i++) {
                 tx.add(R.id.fragment_container, tabs[i], TAGS[i]);
                 if (i != 0) tx.hide(tabs[i]);
@@ -103,8 +96,6 @@ public class MainActivity extends AppCompatActivity
     @Override
     protected void onStart() {
         super.onStart();
-        // 应用在前台时才能启动前台服务：记录服务被系统停掉或从没启动过时，在这里补上
-        RecorderControl.sync(this);
         gpsClient.start();
     }
 
@@ -181,8 +172,6 @@ public class MainActivity extends AppCompatActivity
     private void bind(XposedService s) {
         service = s;
         prefs = openPrefs(s);
-        // 以前的版本把轨迹记录的设置存在 Remote Preferences 里，第一次拿到时搬到本地
-        if (RecorderPrefs.migrateFrom(prefs, recorderPrefs)) RecorderControl.sync(this);
         for (Fragment f : getSupportFragmentManager().getFragments()) {
             if (f instanceof TabFragment && ((TabFragment) f).hasView()) {
                 ((TabFragment) f).onModuleChanged();
@@ -234,19 +223,8 @@ public class MainActivity extends AppCompatActivity
     }
 
     @Override
-    public SharedPreferences recorderPrefs() {
-        return recorderPrefs;
-    }
-
-    @Override
-    public boolean recorderNotRunning() {
-        return gpsClient.notRunning();
-    }
-
-    @Override
-    public void syncRecorder() {
-        RecorderControl.sync(this);
-        gpsClient.refreshSoon();
+    public boolean gpsStatusTimedOut() {
+        return gpsClient.timedOut();
     }
 
     @Override

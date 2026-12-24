@@ -3,14 +3,15 @@ package io.github.markjoker.timelineplus.ui;
 import android.content.Intent;
 import android.os.SystemClock;
 
-import static io.github.markjoker.timelineplus.recorder.GpsStatusContract.*;
+import static io.github.markjoker.timelineplus.gps.GpsStatusContract.*;
 
-/** 记录服务的一次状态（见 {@code GpsStatusContract}）。时长都换算到收到时刻。 */
+/** GMS 进程回传的一次 GPS 打点状态（见 {@code GpsStatusContract}）。时长都换算到收到时刻。 */
 final class GpsStatus {
     /** 收到时的单调时钟，用来把"距回复时刻"的时长折算到现在。 */
     final long receivedAt;
     final int version;
     final String settings;
+    final boolean liveSettings;
     final String state;
     final long stateAgeMs;
     final boolean heartbeat;
@@ -42,12 +43,12 @@ final class GpsStatus {
     final long motionAgeMs;
     final boolean exactAlarm;
     final boolean providerEnabled;
-    final int pointsRecorded;
 
     private GpsStatus(Intent i) {
         receivedAt = SystemClock.elapsedRealtime();
         version = i.getIntExtra(EXTRA_VERSION, 0);
         settings = i.getStringExtra(EXTRA_SETTINGS);
+        liveSettings = i.getBooleanExtra(EXTRA_LIVE_SETTINGS, false);
         state = valueOr(i.getStringExtra(EXTRA_STATE), STATE_OFF);
         stateAgeMs = i.getLongExtra(EXTRA_STATE_AGE_MS, -1);
         heartbeat = i.getBooleanExtra(EXTRA_HEARTBEAT, false);
@@ -79,7 +80,6 @@ final class GpsStatus {
         motionAgeMs = i.getLongExtra(EXTRA_MOTION_AGE_MS, -1);
         exactAlarm = i.getBooleanExtra(EXTRA_EXACT_ALARM, false);
         providerEnabled = i.getBooleanExtra(EXTRA_PROVIDER_ENABLED, true);
-        pointsRecorded = i.getIntExtra(EXTRA_POINTS_RECORDED, 0);
     }
 
     static GpsStatus from(Intent intent) {

@@ -1,10 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 底部导航的四个 Tab，id 与 MainActivity.NAV_IDS 对应 -->
+<!-- 底部导航的三个 Tab，id 与 MainActivity.NAV_IDS 对应 -->
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
-    <item
-        android:id="@+id/nav_track"
-        android:icon="@drawable/ic_section_daily"
-        android:title="@string/nav_track" />
     <item
         android:id="@+id/nav_status"
         android:icon="@drawable/ic_nav_overview"

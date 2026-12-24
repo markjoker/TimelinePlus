@@ -7,10 +7,3 @@
 
 # 只裁剪不混淆：LSPosed 日志里的异常堆栈保持可读。
 -dontobfuscate
-# 高德 3D 地图 SDK（官方文档给出的规则）：原生库通过 JNI 按类名回调，不能裁剪。
--keep class com.amap.api.maps.** { *; }
--keep class com.autonavi.** { *; }
--keep class com.amap.api.trace.** { *; }
--dontwarn com.amap.api.**
--dontwarn com.autonavi.**
--dontwarn com.loc.**

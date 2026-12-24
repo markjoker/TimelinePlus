@@ -59,11 +59,14 @@
 
     <!-- Settings: GPS for Timeline switch -->
     <string name="settings_gps_tracking_title">GPS for Timeline</string>
-    <string name="settings_gps_tracking_summary">Requests GPS in rounds in Timeline Plus\'s own foreground service and records your movement. Google Timeline also receives these satellite fixes, so its routes are fuller. GPS only, no Wi-Fi or cell positioning. Uses more battery and shows an ongoing notification while recording.</string>
-    <string name="settings_gps_saved">Saved. Applies right away.</string>
+    <string name="settings_gps_tracking_summary">Requests GPS in rounds inside Google Play services, so Timeline gets satellite positions and records fuller routes. GPS only, no Wi-Fi or cell positioning. Uses more battery. Replaces running GPSLogger in the background.</string>
+    <string name="settings_gps_saved">Saved. Google Play services applies it right away.</string>
 
-    <string name="gps_status_connecting">Starting the recording service…</string>
+    <string name="gps_status_connecting">Connecting to Google Play services…</string>
+    <string name="gps_status_not_loaded">Google Play services hasn\'t loaded the new module yet. Reboot to apply.</string>
+    <string name="gps_status_module_inactive">Module not active, GPS for Timeline is unavailable.</string>
     <string name="gps_status_disabled">Off</string>
+    <string name="gps_status_out_of_sync">Settings haven\'t reached Google Play services yet. Force-stop it or reboot to apply.</string>
     <string name="gps_status_provider_off">System location is off, GPS can\'t work.</string>
     <string name="gps_status_searching">Searching for satellites · %s so far</string>
     <string name="gps_status_improving">Accuracy %1$s not good enough, still trying · %2$s so far</string>
@@ -105,7 +108,8 @@
     <string name="ov_motion_last">Last motion</string>
     <string name="ov_alarm">Wake-up alarm</string>
     <string name="ov_provider">System GPS</string>
-    <string name="ov_note">Coordinates are WGS-84 and only shown on this device. Statistics live in memory and reset when the recording service restarts.</string>
+    <string name="ov_settings_sync">Settings sync</string>
+    <string name="ov_note">Coordinates are WGS-84 and only shown on this device. Statistics live in memory and reset when Google Play services restarts.</string>
     <string name="result_none">—</string>
     <string name="result_accepted">Satellite fix</string>
     <string name="result_assisted">System-assisted position</string>
@@ -119,6 +123,8 @@
     <string name="value_unavailable">Unavailable</string>
     <string name="value_exact">Exact</string>
     <string name="value_inexact">Inexact (wake-up time may drift)</string>
+    <string name="value_live">Applies immediately</string>
+    <string name="value_restart_needed">Restart Google Play services</string>
     <string name="value_now">just now</string>
 
     <string name="fmt_seconds">%d s</string>
@@ -136,7 +142,8 @@
     <string name="fmt_results" translatable="false">%1$d / %2$d / %3$d / %4$d</string>
     <string name="fmt_gps_on">%1$s (%2$d%%)</string>
 
-    <string name="set_hint">The GPS options are based on GPSLogger\'s general and performance options. Track recording doesn\'t need the module, and changes apply right away.</string>
+    <string name="set_hint">The GPS options are based on GPSLogger\'s general and performance options, keeping only what matters for Timeline. Google Play services applies changes right away.</string>
+    <string name="set_hint_inactive">Module not active, settings can\'t be changed.</string>
     <string name="set_section_location">Location</string>
     <string name="set_section_accuracy">Accuracy and timeouts</string>
     <string name="set_section_motion">Motion detection</string>
@@ -180,132 +187,5 @@
     <string name="value_source_satellites">Satellites</string>
     <string name="value_source_assisted">System-assisted (no satellites)</string>
     <!-- Daily movement -->
-    <string name="ov_section_daily">Daily movement</string>
-    <string name="daily_prev">Previous day</string>
-    <string name="daily_next">Next day</string>
-    <string name="daily_today">Today · %s</string>
-    <string name="daily_yesterday">Yesterday · %s</string>
-    <string name="daily_empty">No movement recorded this day</string>
-    <string name="chart_tooltip">%1$s–%2$s · %3$s</string>
-    <string name="chart_description">Moved %1$s</string>
-    <string name="set_clear_history_title">Clear tracks and history</string>
-    <string name="set_clear_history_summary">Deletes all track points and the movement chart history</string>
-    <string name="set_clear_history_done">Tracks and movement history cleared</string>
-    <plurals name="daily_points">
-        <item quantity="one">%d track point</item>
-        <item quantity="other">%d track points</item>
-    </plurals>
-    <plurals name="set_clear_history_confirm">
-        <item quantity="one">This deletes %d track point and all daily movement history. It can\'t be undone.\n\nTo keep them, use Export tracks first.</item>
-        <item quantity="other">This deletes all %d track points and all daily movement history. It can\'t be undone.\n\nTo keep them, use Export tracks first.</item>
-    </plurals>
-    <string name="set_clear_history_button">Clear</string>
-    <string name="set_clear_history_countdown">Clear (%d)</string>
-    <string name="set_section_track">Track recording</string>
-    <string name="set_track_distance_title">Recording distance</string>
-    <string name="set_track_distance_summary">Save a new track point only after moving at least this far from the last one. The threshold is never smaller than the fix\'s accuracy, so GPS drift while still isn\'t saved as movement. While still, a point is still saved every 10 minutes to mark the stay.</string>
-    <string name="set_export_title">Export tracks</string>
-    <string name="set_export_summary">Save track points as a GPX file (WGS-84 coordinates) that other track apps can open</string>
-    <string name="set_import_title">Import tracks</string>
-    <string name="set_import_summary">Read track points from a GPX file, or a zip of GPX files. Points with a time already saved are skipped.</string>
-    <plurals name="export_all">
-        <item quantity="one">All tracks (%d point)</item>
-        <item quantity="other">All tracks (%d points)</item>
-    </plurals>
-    <string name="export_custom">Choose dates</string>
-    <string name="export_pick_dates">Choose dates</string>
-    <string name="export_zip">Compress as zip</string>
-    <string name="export_hint">One track per day. A new segment starts when two points are more than %s apart.</string>
-    <string name="export_button">Export</string>
-    <string name="export_none">No track points to export</string>
-    <string name="export_range_empty">No track points in the chosen dates</string>
-    <string name="export_running">Exporting…</string>
-    <plurals name="export_done">
-        <item quantity="one">Exported %d track point</item>
-        <item quantity="other">Exported %d track points</item>
-    </plurals>
-    <string name="export_failed">Export failed: %s</string>
-    <string name="import_running">Importing…</string>
-    <string name="import_done">Import finished. New: %1$d. Already saved: %2$d. Skipped (no time or invalid coordinates): %3$d.</string>
-    <string name="import_not_gpx">This file isn\'t a GPX file or a zip containing GPX files</string>
-    <string name="import_failed">Import failed: %s</string>
-    <string name="transfer_busy">An export or import is still running</string>
-    <string name="dialog_date_range">%1$s – %2$s</string>
-    <string name="file_picker_unavailable">No file picker is available on this device</string>
-    <string name="nav_track">Tracks</string>
     <string name="nav_status">Status</string>
-    <string name="track_tab_map">Timeline</string>
-    <string name="track_tab_chart">Movement</string>
-    <string name="track_banner_gps_off">GPS for Timeline is off. No new tracks are recorded.</string>
-    <string name="track_banner_open_settings">Turn on</string>
-    <string name="map_privacy_title">Show tracks on AMap</string>
-    <string name="map_privacy_message">The Tracks tab uses the AMap (Gaode) SDK for the base map. To load the map, the SDK goes online to fetch map data and collects device and network information as described in its privacy policy.\n\nYour track points are drawn on this device only. The module doesn\'t send them to AMap or any other server.</string>
-    <string name="map_privacy_agree">Agree</string>
-    <string name="map_privacy_decline">Don\'t use the map</string>
-    <string name="map_privacy_policy">Privacy policy</string>
-    <string name="map_not_agreed">The map needs your consent to the AMap privacy notice. The timeline and movement chart work without it.</string>
-    <string name="map_enable">Show map</string>
-    <string name="map_no_key">This build has no AMap key, so the map can\'t be shown.</string>
-    <string name="map_unsupported">The map isn\'t available on this device (only the arm64-v8a native library is bundled).</string>
-    <string name="map_failed">Couldn\'t load the map: %s</string>
-    <string name="timeline_empty">No tracks this day</string>
-    <string name="timeline_moving">moving %s</string>
-    <plurals name="timeline_stays">
-        <item quantity="one">%d stay</item>
-        <item quantity="other">%d stays</item>
-    </plurals>
-    <string name="timeline_stay">Stay</string>
-    <string name="timeline_walk">Walking</string>
-    <string name="timeline_run">Running</string>
-    <string name="timeline_cycle">Cycling</string>
-    <string name="timeline_vehicle">In a vehicle</string>
-    <string name="timeline_unknown">Unrecorded trip</string>
-    <string name="timeline_summary">%1$s · %2$s · %3$s</string>
-    <string name="timeline_range">%1$s – %2$s</string>
-    <string name="timeline_detail">%1$s · %2$s</string>
-    <string name="timeline_unknown_detail">%1$s in a straight line · %2$s</string>
-    <!-- 轨迹记录服务和后台运行权限 -->
-    <string name="gps_status_no_permission">No precise location permission, can\'t record. Allow it under Settings → Background.</string>
-    <string name="gps_status_not_running">The recording service isn\'t running. The system may have stopped it; reopening this app restores it.</string>
-    <string name="gps_status_applying">Applying new settings…</string>
-    <string name="settings_force_timeline_entry_inactive">Enable the module in LSPosed / Vector first.</string>
-    <string name="settings_gps_started">Recording started.</string>
-    <string name="settings_gps_stopped">Recording stopped.</string>
-    <string name="set_section_permissions">Background</string>
-    <string name="perm_location_title">Location permission</string>
-    <string name="perm_location_missing">Not allowed, can\'t record. Tap to allow while using the app with precise location</string>
-    <string name="perm_location_always">Allowed all the time</string>
-    <string name="perm_location_while_in_use">Only while using the app. If the system stops the service, recording resumes only after you open the app. Allow all the time instead</string>
-    <string name="perm_location_denied">Precise location is needed to record tracks.</string>
-    <string name="perm_open_settings">Settings</string>
-    <string name="perm_background_title">Allow location all the time?</string>
-    <string name="perm_background_message">The recording service runs in the background. With “While using the app” only, it can\'t resume after the system stops it or the phone restarts, and the track has gaps.\n\nThe location permission page opens next. Choose “Allow all the time”.</string>
-    <string name="perm_background_allow">Open settings</string>
-    <string name="perm_later">Not now</string>
-    <string name="perm_notifications_title">Notifications</string>
-    <string name="perm_notifications_missing">Not allowed. Recording still works, but you won\'t see its status in the ongoing notification</string>
-    <string name="perm_granted">Allowed</string>
-    <string name="perm_exact_alarm_title">Alarms &amp; reminders</string>
-    <string name="perm_exact_alarm_missing">Not allowed. While the phone sleeps, GPS rounds are delayed and the interval grows</string>
-    <string name="perm_battery_title">Battery optimization</string>
-    <string name="perm_battery_unrestricted">Unrestricted</string>
-    <string name="perm_battery_missing">Restricted. While the phone sleeps, positioning may be delayed or paused. Set it to unrestricted</string>
-    <string name="perm_autostart_title">Autostart and battery saver</string>
-    <string name="perm_autostart_summary">On Xiaomi and similar phones, also allow “Autostart” and set the battery saver to “No restrictions” in the app settings, or recording won\'t resume after a reboot and may be stopped in the background</string>
-    <string name="track_banner_no_permission">No location permission. No new tracks are recorded.</string>
-    <string name="rec_channel_name">Track recording</string>
-    <string name="rec_channel_description">Ongoing notification while recording tracks</string>
-    <string name="rec_notification_title">Timeline Plus is recording your track</string>
-    <string name="rec_notification_starting">Starting…</string>
-    <string name="rec_notification_still">Still, GPS paused · %1$s this session</string>
-    <string name="rec_notification_waiting">Waiting for the next round · %1$s this session</string>
-    <string name="rec_notification_locating">Locating · %1$s this session</string>
-    <string name="rec_notification_location_off">System location is off, can\'t record</string>
-    <string name="map_recenter">Back to my location</string>
-    <string name="set_activity_title">Activity recognition</string>
-    <string name="set_activity_summary">Uses Google Play services to tell walking, running, cycling and vehicles apart, more accurate than speed alone. Low battery use, no extra GPS.</string>
-    <string name="set_activity_off">Off. The timeline classifies trips by speed only.</string>
-    <string name="set_activity_unavailable">No usable Google Play services on this phone. The timeline classifies trips by speed only.</string>
-    <string name="set_activity_no_permission">Needs the Physical activity permission. Tap to allow; until then trips are classified by speed.</string>
-    <string name="set_activity_denied">Without the Physical activity permission, trips are classified by speed only.</string>
 </resources>

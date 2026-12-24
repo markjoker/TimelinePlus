@@ -17,6 +17,24 @@ work, and record well, in region-restricted environments:
   services so Timeline gets satellite fixes and records fuller routes, like
   keeping GPSLogger running in the background.
 
+## Track features moved to StepTrace
+
+This project is back to being just an Xposed module: it unlocks Timeline, shows
+its entry, fixes the map offset and feeds Timeline with GPS fixes.
+
+Track recording, the track map, the daily movement chart, GPX import/export and
+activity recognition, which were added in development builds, have been removed.
+Track and workout recording continues in the author's new app, **StepTrace
+(步迹)**. It is a standalone app for phones and car head units and needs neither
+root nor Xposed. The two apps can be used side by side.
+
+- v1.0 never had these features, so upgrading from it changes nothing here.
+- If you used a development build with tracks, save them **before** upgrading
+  with "Settings → Track recording → Export tracks", then import the GPX file
+  into StepTrace. The new version has no export.
+- To try StepTrace, contact the author on Telegram:
+  [@Jax65535](https://t.me/Jax65535).
+
 ## Disclaimer
 
 Spoofing carrier information likely violates Google's terms of service and
